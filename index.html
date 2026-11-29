@@ -6083,26 +6083,23 @@ if (!IS_ALL_MODE) {
   // Total daily runtime uses all seven calendar colors on a fixed domain, so
   // the color-to-runtime mapping stays consistent across years: 1.5h or
   // shorter gets color 1, 6h or longer color 7, and the minutes in between
-  // (91 to 359) interpolate continuously across colors 2-6.
+  // (91 to 359) interpolate continuously from color 1 to color 7.
   // (Daily totals across all years span ~24 to ~510 minutes.)
   const runtimePalette = (() => {
     const rootStyle = getComputedStyle(document.documentElement);
     return [1, 2, 3, 4, 5, 6, 7].map(i =>
       rootStyle.getPropertyValue(`--calendar-${i}`).trim().split(/\s+/).map(Number));
   })();
-  const runtimeRamp = runtimePalette.slice(1, -1);
-  const RUNTIME_MIN = 90;
-  const RUNTIME_MAX = 360;
-  // The runtimes at which tiles reach colors 2-6, spaced on a log scale
-  // (each about 1.41 times the one before, rounded to 5 minutes). The gaps
-  // widen as runtimes grow, so the color darkens fastest through the shorter
-  // runtimes where most days cluster and flattens out toward 6h. (Half of
-  // all days run between ~100 and ~190 minutes.)
-  const RUNTIME_RAMP_PINS = [RUNTIME_MIN + 1, 130, 180, 255, RUNTIME_MAX - 1];
-  // Fractional index into runtimeRamp, from 0 at color 2 to 4 at color 6,
+  // The runtimes at which tiles reach colors 1-7. The gaps widen through the
+  // middle pins (130, 180, 255), so the color darkens fastest through the
+  // shorter runtimes where most days cluster. (Half of all days run between
+  // ~100 and ~190 minutes.) Colors 2 and 6 sit 6 and 31 minutes inside the
+  // ends, so the steps out to colors 1 and 7 are blended too.
+  const RUNTIME_PINS = [90, 96, 130, 180, 255, 329, 360];
+  // Fractional index into runtimePalette, from 0 at color 1 to 6 at color 7,
   // linear between neighboring pins.
-  function runtimeRampIndex(total) {
-    const pins = RUNTIME_RAMP_PINS;
+  function runtimeColorIndex(total) {
+    const pins = RUNTIME_PINS;
     if (total <= pins[0]) return 0;
     for (let i = 1; i < pins.length; i++) {
       if (total <= pins[i]) return i - 1 + (total - pins[i - 1]) / (pins[i] - pins[i - 1]);
@@ -6110,12 +6107,10 @@ if (!IS_ALL_MODE) {
     return pins.length - 1;
   }
   function runtimeColor(total) {
-    if (total <= RUNTIME_MIN) return runtimePalette[0];
-    if (total >= RUNTIME_MAX) return runtimePalette[runtimePalette.length - 1];
-    const seg = runtimeRampIndex(total);
-    const lo = Math.floor(seg), hi = Math.min(lo + 1, runtimeRamp.length - 1);
+    const seg = runtimeColorIndex(total);
+    const lo = Math.floor(seg), hi = Math.min(lo + 1, runtimePalette.length - 1);
     const f = seg - lo;
-    return runtimeRamp[lo].map((v, i) => Math.round(lerp(v, runtimeRamp[hi][i], f)));
+    return runtimePalette[lo].map((v, i) => Math.round(lerp(v, runtimePalette[hi][i], f)));
   }
 
   const calendarHeader = document.querySelector('.calendar-header');
@@ -6170,7 +6165,7 @@ if (!IS_ALL_MODE) {
           cell.style.background = `rgb(${r},${g},${b})`;
           cell.classList.add('runtime-colored');
           // White day numbers from color 4 on (as for 2+ screenings).
-          cell.classList.toggle('runtime-colored-dark', runtimeRampIndex(total) >= 2);
+          cell.classList.toggle('runtime-colored-dark', runtimeColorIndex(total) >= 3);
         } else {
           cell.style.background = '';
           cell.classList.remove('runtime-colored', 'runtime-colored-dark');
