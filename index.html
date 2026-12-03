@@ -2921,7 +2921,7 @@ const daysAtCinema = currentStats.daysAtCinema;
 // of each id takes the next free symbol, so allocation follows first
 // appearance on the page: the script builds sections in DOM order (stat
 // cards, the cumulative chart's forecast switch when it is showing, format
-// chart, decade chart, log table). Repeat claims keep their symbol; a claim
+// chart, rating chart's repertory toggle, decade chart, log table). Repeat claims keep their symbol; a claim
 // with new text (the dedup toggle flips the Various note between singular
 // and plural) rewrites the note in place.
 const FOOTNOTE_SYMBOLS = ['*', '†', '‡', '§', '**', '††', '‡‡', '§§'];
@@ -5127,6 +5127,10 @@ function renderRatingChart(filter) {
   allSubset.forEach(f => { if (f.rating != null) allCounts[f.rating]++; else allCounts['unrated']++; });
   updateBarChart(container, ratingCounts, Math.max(...Object.values(allCounts), 1), maxRatingAll);
 }
+document.getElementById('rat-toggle-rep').textContent = 'Repertory' + footnoteMark('new-vs-rep',
+  '“New release” and “repertory” are proxy designations: films produced in '
+  + (IS_ALL_MODE ? 'the year of the screening or the year before' : `${dashYear - 1} or ${dashYear}`)
+  + ' are classified as new releases, and older ones as repertory');
 renderRatingChart('all');
 let activeRatFilter = 'all';
 ['all','new','rep'].forEach(key => {
