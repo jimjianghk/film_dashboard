@@ -2300,7 +2300,8 @@ html.show-memorial .memorial {
   line-height: 1.45;
   color: #cfccc2;
   max-width: 28em;
-  text-wrap: balance;
+  text-align: left;
+  text-wrap: pretty;
   margin-top: 28px;
 }
 .memorial-key {
@@ -2321,6 +2322,13 @@ html.show-memorial .memorial {
 }
 .memorial-enter:hover,
 .memorial-enter:focus-visible { color: #fff; border-color: #cfccc2; outline: none; }
+/* Short windows close the gaps up so the memorial still fits without
+   scrolling. */
+@media (max-height: 780px) {
+  .memorial-inner { padding-top: 32px; padding-bottom: 32px; }
+  .memorial-calendars { margin-top: 40px; }
+  .memorial-enter { margin-top: 48px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .memorial, .memorial-inner { transition: none; }
 }
@@ -3227,12 +3235,144 @@ document.addEventListener('keydown', e => {
   update();
 })();
 
+// ====== SCREENING FORECAST ======
+// The cumulative chart's forecast and the memorial's forecast sentence share
+// one model (described at the forecast switch in the dashboard script): a
+// year's films up to a cutoff date, set against past years' counts by the
+// same date, give an estimate for every day after it to December 31.
+// Same-date comparisons fold Feb. 29 into Feb. 28.
+const normalizeYearPoint = ds => ds.slice(5,10) === '02-29' ? '02-28' : ds.slice(5,10);
+const isOnOrBeforeYearPoint = (dateStr, cutoffDateStr) => normalizeYearPoint(dateStr) <= normalizeYearPoint(cutoffDateStr);
+const CUM_COVID_YEARS = ['2020', '2021'];
+// Past years' film lists for forecasting a year: every archive year before
+// it but the covid-distorted ones, reusing lists already loaded, plus
+// 2017-2019's daily counts expanded into bare {date} stubs. A missing file
+// drops out; a missing history file leaves the archive years alone.
+function loadForecastPastYears(year, knownFilmsByYear = {}) {
+  const archiveFetches = Object.keys(DATA_FILES_BY_YEAR)
+    .filter(y => y < year && !CUM_COVID_YEARS.includes(y))
+    .sort()
+    .map(y => {
+      if (knownFilmsByYear[y]) return Promise.resolve(knownFilmsByYear[y]);
+      return fetch(DATA_FILES_BY_YEAR[y], { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null)
+        .then(d => d?.films || null)
+        .catch(() => null);
+    });
+  const historyFetch = fetch('data/history-counts.json', { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(counts => {
+      if (!counts) return [];
+      const monthLengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+      return Object.entries(counts).map(([countYear, cum]) => {
+        const films = [];
+        let doy = 0;
+        monthLengths.forEach((len, m) => {
+          for (let day = 1; day <= len; day++) {
+            doy++;
+            const added = (cum[doy - 1] || 0) - (doy > 1 ? cum[doy - 2] || 0 : 0);
+            const date = `${countYear}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            for (let k = 0; k < added; k++) films.push({ date });
+          }
+        });
+        return films;
+      });
+    })
+    .catch(() => []);
+  return Promise.all([Promise.all(archiveFetches), historyFetch])
+    .then(([lists, history]) => lists.filter(Boolean).concat(history.filter(h => h.length)));
+}
+function forecastYear(films, year, cutoff, pastFilmsLists) {
+  const cumNow = films.filter(f => f.date <= cutoff).length;
+  if (!cumNow) return null;
+  // Each usable past year keeps its count at the cutoff and its sorted
+  // same-date keys, so its count by any later date is a pointer walk.
+  const pastYears = pastFilmsLists
+    .map(pastFilms => ({
+      atCutoff: pastFilms.filter(f => isOnOrBeforeYearPoint(f.date, cutoff)).length,
+      points: pastFilms.map(f => normalizeYearPoint(f.date)).sort(),
+      seen: 0
+    }))
+    .filter(y => y.atCutoff);
+  if (!pastYears.length) return null;
+  const n = pastYears.length;
+  // t(0.85, df) by table for the small df this chart will ever see; the
+  // closed-form fallback stays within ~0.001 of the true quantile. With one
+  // past year there is no variance to weight the blend with and the band
+  // degenerates to the central line; the lower bound never dips below the
+  // logged count. The day after the cutoff barely differs across past
+  // years, so the band opens from nearly nothing.
+  const T70 = { 1: 1.963, 2: 1.386, 3: 1.250, 4: 1.190, 5: 1.156, 6: 1.134, 7: 1.119, 8: 1.108, 9: 1.100, 10: 1.093 };
+  const tCrit = T70[n - 1] || 1.036 + 0.57 / (n - 1);
+  const mean = vals => vals.reduce((s, v) => s + v, 0) / vals.length;
+  const predVar = vals => {
+    const m = mean(vals);
+    return (vals.reduce((s, v) => s + (v - m) ** 2, 0) / (vals.length - 1)) * (1 + 1 / vals.length);
+  };
+  const dayMs = 86400000;
+  const yearStart = new Date(year + '-01-01T12:00:00');
+  const daysInYear = Math.round((new Date(year + '-12-31T12:00:00') - yearStart) / dayMs) + 1;
+  const cutoffIdx = Math.round((new Date(cutoff + 'T12:00:00') - yearStart) / dayMs);
+  const central = [cumNow];
+  const margin = [0];
+  for (let i = cutoffIdx + 1; i < daysInYear; i++) {
+    const d = new Date(yearStart.getTime() + i * dayMs);
+    const point = normalizeYearPoint(`${year}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+    const counts = pastYears.map(y => {
+      while (y.seen < y.points.length && y.points[y.seen] <= point) y.seen++;
+      return y.seen;
+    });
+    const impliedCounts = counts.map((c, k) => cumNow * c / pastYears[k].atCutoff);
+    const remainderCounts = counts.map((c, k) => cumNow + c - pastYears[k].atCutoff);
+    const paceMean = mean(impliedCounts);
+    let est = paceMean;
+    let halfWidth = 0;
+    if (n > 1) {
+      const paceVar = predVar(impliedCounts);
+      const restMean = mean(remainderCounts);
+      const restVar = predVar(remainderCounts);
+      if (paceVar > 0 && restVar > 0) {
+        const wPace = 1 / paceVar;
+        const wRest = 1 / restVar;
+        const wShare = wPace / (wPace + wRest);
+        const blends = impliedCounts.map((v, k) => wShare * v + (1 - wShare) * remainderCounts[k]);
+        est = paceMean * wShare + restMean * (1 - wShare);
+        halfWidth = tCrit * Math.sqrt(predVar(blends));
+      } else if (restVar === 0 && paceVar > 0) {
+        est = restMean;
+      }
+    }
+    central.push(est);
+    margin.push(halfWidth);
+  }
+  // A cumulative count never falls, so neither does its expected value:
+  // carrying the central line forward irons out the few days where the
+  // blend's shifting weights would tick it back. The band is that line plus
+  // or minus each day's margin, so the hover label can quote the two as
+  // they are drawn; its edges are left to dip where the margin widens
+  // faster than the line climbs, and only the logged count holds the lower
+  // one up.
+  for (let i = 1; i < central.length; i++) central[i] = Math.max(central[i], central[i - 1]);
+  const lo = central.map((c, i) => Math.max(cumNow, c - margin[i]));
+  const hi = central.map((c, i) => c + margin[i]);
+  return {
+    startIdx: cutoffIdx,
+    central,
+    margin,
+    lo,
+    hi,
+    maxHi: Math.max(...hi)
+  };
+}
+
 // ====== MEMORIAL LANDING ======
 // Once more than MEMORIAL_GAP_DAYS pass after the last logged screening, a
 // bare visit to the home page opens on a memorial laid over the dashboard:
 // the masthead, "A life in cinema", the last screening's month and the month
 // before as calendars (screening days in greys by count, the last one in
-// red, the days after it empty), a sentence on the last screening, and a
+// red, the days after it empty), a paragraph on the last screening and that
+// year's total (with its year-end forecast as of that day, where the
+// forecast runs at least MEMORIAL_FORECAST_MIN_GAP above the total), and a
 // link into the dashboard counting every screening in the data files. The
 // head script decides before first paint from the manifest's last screening
 // date; the dashboard's own data check below catches a manifest without it.
@@ -3242,15 +3382,15 @@ const MEMORIAL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
 // Tile fill and number colours by screenings that day: none, 1, 2, 3, 4+.
 const MEMORIAL_TILE_GREYS = [['#1e1e1d', '#56544e'], ['#4a4945', '#d8d5cc'], ['#77756f', '#f2f0ea'], ['#a9a69e', '#121212'], ['#d6d3ca', '#121212']];
 const MEMORIAL_FADE_MS = 700;
+const MEMORIAL_FORECAST_MIN_GAP = 5;
 const memorialEl = document.getElementById('memorial');
 let memorialInertEls = [];
 let memorialRequested = false;
 
-function renderMemorial(films) {
+// The last screening is the last film listed on the latest date, since a
+// day's screenings are logged in viewing order.
+function renderMemorial(films, lastDate, yearEndForecast) {
   const pad = n => String(n).padStart(2, '0');
-  // The last screening is the last film listed on the latest date, since a
-  // day's screenings are logged in viewing order.
-  const lastDate = films.reduce((max, f) => f.date > max ? f.date : max, '');
   const last = films.filter(f => f.date === lastDate).pop();
   const countsByDate = {};
   films.forEach(f => { countsByDate[f.date] = (countsByDate[f.date] || 0) + 1; });
@@ -3283,15 +3423,53 @@ function renderMemorial(films) {
   const venue = venueName && (VENUES_WITH_THE.has(last.venue) ? `the ${venueName}` : venueName);
   const when = new Date(`${lastDate}T12:00:00`)
     .toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
-    .replace(/ (\d)/g, ' $1');
+    .replace(/ (\d)/g, '\u00a0$1');
+  const year = lastDate.slice(0, 4);
+  const yearCount = films.filter(f => f.date.slice(0, 4) === year).length;
+  const forecastPart = yearEndForecast != null && yearEndForecast - yearCount >= MEMORIAL_FORECAST_MIN_GAP
+    ? ` and had been forecast to see ${yearEndForecast.toLocaleString('en-US')} by the end of the year`
+    : '';
   const key = document.createElement('span');
   key.className = 'memorial-key';
   document.getElementById('memorial-sentence').replaceChildren(key,
-    `Jim’s last logged screening was “${title}”${venue ? `, at ${venue}` : ''}, on ${when}.`);
+    `Jim’s last logged screening was “${title}”${venue ? `, at ${venue}` : ''}, on ${when}. ` +
+    `He logged ${yearCount.toLocaleString('en-US')} screening${yearCount === 1 ? '' : 's'} in ${year}${forecastPart}.`);
   document.getElementById('memorial-enter').textContent =
     `See all ${films.length.toLocaleString('en-US')} screenings`;
-  return lastDate;
 }
+
+// The year-end total the cumulative chart's forecast would have shown as of
+// the last screening, or null where that chart offers none: before March 1,
+// when the estimate barely consults the year's own screenings, and from
+// December 31, with no days left.
+function memorialForecast(filmsByYear, lastDate) {
+  const year = lastDate.slice(0, 4);
+  if (lastDate < `${year}-03-01` || lastDate >= `${year}-12-31`) return Promise.resolve(null);
+  return loadForecastPastYears(year, filmsByYear)
+    .then(pastFilmsLists => forecastYear(filmsByYear[year] || [], year, lastDate, pastFilmsLists))
+    .then(forecast => forecast ? Math.round(forecast.central[forecast.central.length - 1]) : null)
+    .catch(() => null);
+}
+
+// The paragraph is left-aligned but should sit centred, so its box narrows
+// to its longest line once wrapped. Narrowing can rewrap the lines, so the
+// fit repeats until the width holds.
+function fitMemorialSentence() {
+  const sentence = document.getElementById('memorial-sentence');
+  sentence.style.width = '';
+  for (let pass = 0; pass < 3; pass++) {
+    const range = document.createRange();
+    range.selectNodeContents(sentence);
+    const rects = [...range.getClientRects()];
+    if (!rects.length) return;
+    const width = `${Math.ceil(Math.max(...rects.map(r => r.right)) - Math.min(...rects.map(r => r.left)) + 0.5)}px`;
+    if (sentence.style.width === width) return;
+    sentence.style.width = width;
+  }
+}
+window.addEventListener('resize', () => {
+  if (document.documentElement.classList.contains('show-memorial')) fitMemorialSentence();
+});
 
 function enterDashboard({ animate = true, remember = true } = {}) {
   if (remember) {
@@ -3327,12 +3505,19 @@ function showMemorial() {
     .then(() => Promise.all(dashboardYears.map(year =>
       fetch(DATA_FILES_BY_YEAR[year], { cache: 'no-store' }).then(r => r.json()))))
     .then(files => {
-      const lastDate = renderMemorial(files.flatMap(data => data.films));
+      const filmsByYear = Object.fromEntries(dashboardYears.map((year, i) => [year, files[i].films]));
+      const films = files.flatMap(data => data.films);
+      const lastDate = films.reduce((max, f) => f.date > max ? f.date : max, '');
       if (!IS_MEMORIAL_PREVIEW && !isPastMemorialGap(lastDate, getTodayStrInNewYork())) {
         enterDashboard({ animate: false, remember: false });
         return;
       }
-      requestAnimationFrame(() => memorialEl.classList.add('is-ready'));
+      return memorialForecast(filmsByYear, lastDate).then(yearEndForecast => {
+        renderMemorial(films, lastDate, yearEndForecast);
+        fitMemorialSentence();
+        document.fonts?.ready.then(fitMemorialSentence);
+        requestAnimationFrame(() => memorialEl.classList.add('is-ready'));
+      });
     })
     .catch(() => enterDashboard({ animate: false, remember: false }));
 }
@@ -3417,8 +3602,6 @@ document.getElementById('date-range').innerHTML = IS_ALL_MODE
   : `${fmtDate(firstDate)}–${fmtDate(subtitleEndDate)}&nbsp;&nbsp;·&nbsp;&nbsp;New York City`;
 
 // ====== STATS ======
-const normalizeYearPoint = ds => ds.slice(5,10) === '02-29' ? '02-28' : ds.slice(5,10);
-const isOnOrBeforeYearPoint = (dateStr, cutoffDateStr) => normalizeYearPoint(dateStr) <= normalizeYearPoint(cutoffDateStr);
 function countDaysThroughYearPoint(year, cutoffDateStr) {
   const yearStart = new Date(year + '-01-01T12:00:00');
   const yearEnd = new Date(year + '-12-31T12:00:00');
@@ -3785,83 +3968,7 @@ const cumForecastInput = document.getElementById('cum-forecast');
 const cumForecastWrap = document.getElementById('cum-forecast-wrap');
 
 function computeCumForecast(pastFilmsLists) {
-  const cumNow = FILMS.filter(f => f.date <= endDate).length;
-  if (!cumNow) return null;
-  // Each usable past year keeps its count at the cutoff and its sorted
-  // same-date keys, so its count by any later date is a pointer walk.
-  const pastYears = pastFilmsLists
-    .map(films => ({
-      atCutoff: films.filter(f => isOnOrBeforeYearPoint(f.date, endDate)).length,
-      points: films.map(f => normalizeYearPoint(f.date)).sort(),
-      seen: 0
-    }))
-    .filter(y => y.atCutoff);
-  if (!pastYears.length) return null;
-  const n = pastYears.length;
-  // t(0.85, df) by table for the small df this chart will ever see; the
-  // closed-form fallback stays within ~0.001 of the true quantile. With one
-  // past year there is no variance to weight the blend with and the band
-  // degenerates to the central line; the lower bound never dips below the
-  // logged count. The day after the cutoff barely differs across past
-  // years, so the band opens from nearly nothing.
-  const T70 = { 1: 1.963, 2: 1.386, 3: 1.250, 4: 1.190, 5: 1.156, 6: 1.134, 7: 1.119, 8: 1.108, 9: 1.100, 10: 1.093 };
-  const tCrit = T70[n - 1] || 1.036 + 0.57 / (n - 1);
-  const mean = vals => vals.reduce((s, v) => s + v, 0) / vals.length;
-  const predVar = vals => {
-    const m = mean(vals);
-    return (vals.reduce((s, v) => s + (v - m) ** 2, 0) / (vals.length - 1)) * (1 + 1 / vals.length);
-  };
-  const yearStart = new Date(dashYear + '-01-01T12:00:00');
-  const central = [cumNow];
-  const margin = [0];
-  for (let i = dataDayIdxForStats + 1; i < daysInYearForStats; i++) {
-    const d = new Date(yearStart.getTime() + i * 86400000);
-    const point = normalizeYearPoint(`${dashYear}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
-    const counts = pastYears.map(y => {
-      while (y.seen < y.points.length && y.points[y.seen] <= point) y.seen++;
-      return y.seen;
-    });
-    const impliedCounts = counts.map((c, k) => cumNow * c / pastYears[k].atCutoff);
-    const remainderCounts = counts.map((c, k) => cumNow + c - pastYears[k].atCutoff);
-    const paceMean = mean(impliedCounts);
-    let est = paceMean;
-    let halfWidth = 0;
-    if (n > 1) {
-      const paceVar = predVar(impliedCounts);
-      const restMean = mean(remainderCounts);
-      const restVar = predVar(remainderCounts);
-      if (paceVar > 0 && restVar > 0) {
-        const wPace = 1 / paceVar;
-        const wRest = 1 / restVar;
-        const wShare = wPace / (wPace + wRest);
-        const blends = impliedCounts.map((v, k) => wShare * v + (1 - wShare) * remainderCounts[k]);
-        est = paceMean * wShare + restMean * (1 - wShare);
-        halfWidth = tCrit * Math.sqrt(predVar(blends));
-      } else if (restVar === 0 && paceVar > 0) {
-        est = restMean;
-      }
-    }
-    central.push(est);
-    margin.push(halfWidth);
-  }
-  // A cumulative count never falls, so neither does its expected value:
-  // carrying the central line forward irons out the few days where the
-  // blend's shifting weights would tick it back. The band is that line plus
-  // or minus each day's margin, so the hover label can quote the two as
-  // they are drawn; its edges are left to dip where the margin widens
-  // faster than the line climbs, and only the logged count holds the lower
-  // one up.
-  for (let i = 1; i < central.length; i++) central[i] = Math.max(central[i], central[i - 1]);
-  const lo = central.map((c, i) => Math.max(cumNow, c - margin[i]));
-  const hi = central.map((c, i) => c + margin[i]);
-  return {
-    startIdx: dataDayIdxForStats,
-    central,
-    margin,
-    lo,
-    hi,
-    maxHi: Math.max(...hi)
-  };
+  return forecastYear(FILMS, dashYear, endDate, pastFilmsLists);
 }
 
 // A forecast margin to the fewest decimal places that show it as more than
@@ -3883,7 +3990,6 @@ function formatForecastMargin(margin) {
 // average, as they stay out of the forecast pool, though the rest of the
 // all-years page still counts their screenings.
 const CUM_REF_YEAR = '2023';
-const CUM_COVID_YEARS = ['2020', '2021'];
 function buildAllYearsCum() {
   const refStart = new Date(CUM_REF_YEAR + '-01-01T12:00:00');
   const refDayIdx = ds => Math.round((new Date(CUM_REF_YEAR + '-' + normalizeYearPoint(ds) + 'T12:00:00') - refStart) / dayMsForStats);
@@ -4498,35 +4604,9 @@ if (!IS_ALL_MODE && isCurrentDashboardYear && cumForecastSeasonOpen && cumForeca
     'Show forecast' + footnoteMark('forecast', 'Estimates based on screening counts since 2017, excluding 2020 and 2021; band represents 70% probability');
   cumForecastInput.addEventListener('change', () => {
     if (cumForecastInput.checked && !cumForecast && !cumForecastLoad) {
-      const archiveFetches = cumForecastYears.map(y => {
-        if (y === previousDashboardYear && previousYearData?.films) return Promise.resolve(previousYearData.films);
-        return fetch(DATA_FILES_BY_YEAR[y], { cache: 'no-store' })
-          .then(r => r.ok ? r.json() : null)
-          .then(d => d?.films || null)
-          .catch(() => null);
-      });
-      const historyFetch = fetch('data/history-counts.json', { cache: 'no-store' })
-        .then(r => r.ok ? r.json() : null)
-        .then(counts => {
-          if (!counts) return [];
-          const monthLengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-          return Object.entries(counts).map(([year, cum]) => {
-            const films = [];
-            let doy = 0;
-            monthLengths.forEach((len, m) => {
-              for (let day = 1; day <= len; day++) {
-                doy++;
-                const added = (cum[doy - 1] || 0) - (doy > 1 ? cum[doy - 2] || 0 : 0);
-                const date = `${year}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                for (let k = 0; k < added; k++) films.push({ date });
-              }
-            });
-            return films;
-          });
-        })
-        .catch(() => []);
-      cumForecastLoad = Promise.all([Promise.all(archiveFetches), historyFetch]).then(([lists, history]) => {
-        cumForecast = computeCumForecast(lists.filter(Boolean).concat(history.filter(h => h.length)));
+      const knownFilms = previousYearData?.films ? { [previousDashboardYear]: previousYearData.films } : {};
+      cumForecastLoad = loadForecastPastYears(dashYear, knownFilms).then(pastFilmsLists => {
+        cumForecast = computeCumForecast(pastFilmsLists);
         if (!cumForecast) {
           cumForecastInput.checked = false;
           cumForecastWrap.classList.remove('is-visible');
