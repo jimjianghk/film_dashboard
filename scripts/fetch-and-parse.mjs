@@ -21,11 +21,14 @@ const getExistingDataYears = () => readdirSync(DATA_DIR)
     return match ? [match[1]] : [];
   });
 
-const buildManifest = activeYear => {
+// The last screening date lets the page decide what to show before any
+// year's data has loaded.
+const buildManifest = (activeYear, lastScreeningDate) => {
   const years = [...new Set([...getExistingDataYears(), String(activeYear)])]
     .sort((a, b) => Number(a) - Number(b));
   return {
     defaultYear: String(activeYear),
+    lastScreeningDate,
     years: Object.fromEntries(years.map(year => [year, `data/data-${year}.json`])),
   };
 };
@@ -208,7 +211,7 @@ for (const f of foreignFilms) {
 
 // 6. Write year-specific data and the site manifest.
 const output = resolve(DATA_DIR, `data-${activeYear}.json`);
-const manifest = buildManifest(activeYear);
+const manifest = buildManifest(activeYear, films.reduce((last, f) => f.date > last ? f.date : last, ''));
 writeFileSync(output, JSON.stringify({ films, membershipFees, membershipPayments }));
 writeFileSync(MANIFEST_OUTPUT, `${JSON.stringify(manifest, null, 2)}\n`);
 writeFileSync(MANIFEST_JS_OUTPUT, `window.DASHBOARD_MANIFEST = ${JSON.stringify(manifest)};\n`);

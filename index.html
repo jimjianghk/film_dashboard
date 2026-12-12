@@ -23,7 +23,26 @@
 <meta name="twitter:title" content="Jim’s Cinema Log">
 <meta name="twitter:description" content="A year of moviegoing in New York City.">
 <meta name="twitter:image" content="https://jimsfilms.nyc/assets/masthead_large.png">
+<script src="data/manifest.js"></script>
 <script>
+// Memorial landing (see MEMORIAL LANDING in the main script): once more than
+// MEMORIAL_GAP_DAYS pass after the last logged screening, a plain visit to
+// the home page opens on the memorial. ?memorial shows it regardless.
+const MEMORIAL_GAP_DAYS = 30;
+const MEMORIAL_ENTERED_KEY = 'memorial-entered';
+const IS_MEMORIAL_PREVIEW = new URLSearchParams(window.location.search).has('memorial');
+const isPastMemorialGap = (lastDate, today) =>
+  (Date.parse(`${today}T12:00:00Z`) - Date.parse(`${lastDate}T12:00:00Z`)) / 86400000 > MEMORIAL_GAP_DAYS;
+// Only a bare home-page visit lands on the memorial. Once the visitor has
+// entered the dashboard in this browser session, the masthead, the year menu
+// and other links home go straight to the dashboard; a refresh still brings
+// the memorial back.
+const IS_MEMORIAL_LANDING = (() => {
+  if (window.location.search || window.location.hash) return false;
+  const navigation = performance.getEntriesByType?.('navigation')[0];
+  if (navigation ? navigation.type === 'reload' : performance.navigation?.type === 1) return true;
+  try { return sessionStorage.getItem(MEMORIAL_ENTERED_KEY) !== '1'; } catch { return true; }
+})();
 (() => {
   const nyMonth = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/New_York',
@@ -40,6 +59,21 @@
   // The stat row, charts and tables stay hidden until the data has rendered
   // (see .is-loading), so their empty frames never show.
   document.documentElement.classList.add('is-loading');
+  // The manifest's last screening date decides the memorial before first
+  // paint, so the dashboard never shows ahead of it.
+  const lastScreening = window.DASHBOARD_MANIFEST?.lastScreeningDate;
+  const todayParts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date()).map(p => [p.type, p.value]));
+  const today = `${todayParts.year}-${todayParts.month}-${todayParts.day}`;
+  const showMemorial = IS_MEMORIAL_PREVIEW || (IS_MEMORIAL_LANDING
+    && /^\d{4}-\d{2}-\d{2}$/.test(lastScreening || '') && isPastMemorialGap(lastScreening, today));
+  if (showMemorial) {
+    document.documentElement.classList.add('show-memorial');
+    const serifPreload = document.createElement('link');
+    Object.assign(serifPreload, { rel: 'preload', as: 'font', type: 'font/woff2', href: 'fonts/serif-roman.woff2', crossOrigin: 'anonymous' });
+    document.head.appendChild(serifPreload);
+  }
 })();
 </script>
 <style>
@@ -2159,9 +2193,150 @@ footer img.footer-favicon {
     animation: none !important;
   }
 }
+
+/* MEMORIAL LANDING: a dark page laid over the dashboard while <html> has
+   .show-memorial (see the head script and the main script). The dashboard
+   loads underneath, so entering only has to fade the memorial away. */
+@font-face {
+  font-family: 'Dashboard Serif';
+  src: url('fonts/serif-roman.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+.memorial { display: none; }
+/* The reserved gutter keeps the dashboard underneath at the width it will
+   have once the memorial lifts and the page scrollbar returns. */
+html.show-memorial {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  background: rgb(13,13,13);
+}
+html.show-memorial .memorial {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgb(13,13,13);
+  color: #fff;
+  transition: opacity 0.7s ease;
+}
+/* Entering brings the house lights up: the memorial fades to reveal the
+   dashboard's paper underneath. */
+.memorial.is-leaving { opacity: 0; pointer-events: none; }
+.memorial-inner {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 24px;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.memorial.is-ready .memorial-inner { opacity: 1; }
+.memorial-masthead {
+  display: block;
+  width: 150px;
+  height: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+.memorial-title {
+  font-family: 'Dashboard Sans Headline', 'Dashboard Sans', sans-serif;
+  font-weight: 700;
+  /* As large as the screen allows, up to 88px: the title is about 4.9
+     times as wide as its font size. */
+  font-size: clamp(52px, calc((100vw - 48px) / 5), 88px);
+  line-height: 1;
+  text-transform: uppercase;
+  margin-top: 10px;
+}
+/* The last screening's month and the one before it. Tiles shrink on narrow
+   screens so the two months stay side by side. */
+.memorial-calendars {
+  --tile: min(24px, calc((100vw - 96px) / 14));
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin-top: 58px;
+}
+.memorial-month-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #cfccc2;
+  text-align: left;
+  margin-bottom: 8px;
+}
+.memorial-cal {
+  display: grid;
+  grid-template-columns: repeat(7, var(--tile));
+  gap: 2px;
+}
+.memorial-cal div {
+  height: var(--tile);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #6d6a62;
+}
+.memorial-cal .memorial-dayname { height: 18px; letter-spacing: 0.04em; }
+.memorial-cal .memorial-after { outline: 1px solid #2a2a28; outline-offset: -1px; color: #3e3d39; }
+.memorial-cal .memorial-last { background: #d8232a; color: #fff; }
+@media (min-width: 600px) {
+  .memorial-calendars { --tile: 29px; gap: 44px; }
+  .memorial-month-label { font-size: 15px; }
+  .memorial-cal div { font-size: 12px; }
+}
+.memorial-sentence {
+  font-family: 'Dashboard Serif', Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(17px, 2.4vw, 20px);
+  line-height: 1.45;
+  color: #cfccc2;
+  max-width: 28em;
+  text-wrap: balance;
+  margin-top: 28px;
+}
+.memorial-key {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  background: #d8232a;
+  margin-right: 0.5em;
+}
+.memorial-enter {
+  margin-top: 72px;
+  font-size: 15px;
+  color: #cfccc2;
+  text-decoration: none;
+  border-bottom: 1px solid #55534d;
+  padding-bottom: 3px;
+  transition: color 0.2s, border-color 0.2s;
+}
+.memorial-enter:hover,
+.memorial-enter:focus-visible { color: #fff; border-color: #cfccc2; outline: none; }
+@media (prefers-reduced-motion: reduce) {
+  .memorial, .memorial-inner { transition: none; }
+}
 </style>
 </head>
 <body>
+
+<div class="memorial" id="memorial">
+  <div class="memorial-inner">
+    <img class="memorial-masthead" src="assets/masthead.png" alt="Jim's Films" draggable="false">
+    <div class="memorial-title" role="heading" aria-level="1">A life in cinema</div>
+    <div class="memorial-calendars" id="memorial-calendars" aria-hidden="true"></div>
+    <p class="memorial-sentence" id="memorial-sentence"></p>
+    <a class="memorial-enter" id="memorial-enter" href="./">See all screenings</a>
+  </div>
+</div>
 
 <div class="tooltip" id="tooltip">
   <div class="tooltip-title" id="tt-title"></div>
@@ -2415,7 +2590,6 @@ footer img.footer-favicon {
   <footer><img class="footer-favicon" src="assets/favicon-192.png" alt=""></footer>
 </div>
 
-<script src="data/manifest.js"></script>
 <script src="assets/venue-basemap.js"></script>
 <script>
 if (window.location.pathname.endsWith('/index.html')) {
@@ -2436,6 +2610,25 @@ if (IS_ALL_MODE) {
   document.querySelectorAll('.chart-nav-link[href="#sec-calendar"], .chart-nav-link[href="#sec-log"]').forEach(a => a.remove());
   document.querySelector('#sec-series .chart-num').textContent = '7';
 }
+
+// Venue codes to full names, for the venue chart and the memorial.
+const venueFullNames = {
+  METRO:'Metrograph', MOMA:'Museum of Modern Art', FLC:'Film at Lincoln Center',
+  AMC68:'AMC Lincoln Square', IFC:'IFC Center', AMC42:'AMC Empire', PARIS:'Paris Theater',
+  FORUM:'Film Forum', BAM:'Brooklyn Academy of Music', MOMI:'Museum of the Moving Image',
+  QUAD:'Quad Cinema', JAPSO:'Japan Society', ROXY:'Roxy Cinema',
+  ANTHO:'Anthology Film Archives', SVA:'SVA Theatre', CVILL:'Cinema Village',
+  AMC31:'AMC Kips Bay', REG13:'Regal Union Square', ANGEL:'Angelika Film Center',
+  NITEP:'Nitehawk Prospect Park', NITEW:'Nitehawk Williamsburg',
+  MET:'Metropolitan Museum of Art', AMC34:'AMC 34th Street', VEAST:'Village East by Angelika',
+  LOOK:'Look Dine-In Cinemas W57th', AMC84:'AMC 84th Street', AMC11:'AMC Village',
+  WHITBY:'Whitby Hotel', BEACON:'Beacon Theatre',
+  ALAMOM:'Alamo Drafthouse Lower Manhattan', SYMPH:'Symphony Space',
+  LENFE:'Lenfest Center for the Arts', TC:'Teachers College', LAND:'Landmark at 57 West',
+  SKIR:'NYU Skirball Center', OTHER:'Non-NYC or non-standard venues'
+};
+// Venues whose names take "the" in running text ("at the Museum of Modern Art").
+const VENUES_WITH_THE = new Set(['MOMA', 'PARIS', 'BAM', 'MOMI', 'SVA', 'MET', 'WHITBY', 'BEACON', 'LENFE', 'SKIR']);
 
 const DASHBOARD_START_YEAR = 2020;
 let DATA_FILES_BY_YEAR = {};
@@ -3034,6 +3227,123 @@ document.addEventListener('keydown', e => {
   update();
 })();
 
+// ====== MEMORIAL LANDING ======
+// Once more than MEMORIAL_GAP_DAYS pass after the last logged screening, a
+// bare visit to the home page opens on a memorial laid over the dashboard:
+// the masthead, "A life in cinema", the last screening's month and the month
+// before as calendars (screening days in greys by count, the last one in
+// red, the days after it empty), a sentence on the last screening, and a
+// link into the dashboard counting every screening in the data files. The
+// head script decides before first paint from the manifest's last screening
+// date; the dashboard's own data check below catches a manifest without it.
+// Entering fades the memorial away; links home then skip it for the rest of
+// the browser session, though a refresh brings it back (see the head script).
+const MEMORIAL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// Tile fill and number colours by screenings that day: none, 1, 2, 3, 4+.
+const MEMORIAL_TILE_GREYS = [['#1e1e1d', '#56544e'], ['#4a4945', '#d8d5cc'], ['#77756f', '#f2f0ea'], ['#a9a69e', '#121212'], ['#d6d3ca', '#121212']];
+const MEMORIAL_FADE_MS = 700;
+const memorialEl = document.getElementById('memorial');
+let memorialInertEls = [];
+let memorialRequested = false;
+
+function renderMemorial(films) {
+  const pad = n => String(n).padStart(2, '0');
+  // The last screening is the last film listed on the latest date, since a
+  // day's screenings are logged in viewing order.
+  const lastDate = films.reduce((max, f) => f.date > max ? f.date : max, '');
+  const last = films.filter(f => f.date === lastDate).pop();
+  const countsByDate = {};
+  films.forEach(f => { countsByDate[f.date] = (countsByDate[f.date] || 0) + 1; });
+
+  const [lastYear, lastMonth] = lastDate.split('-').map(Number);
+  const months = [lastMonth === 1 ? [lastYear - 1, 12] : [lastYear, lastMonth - 1], [lastYear, lastMonth]];
+  document.getElementById('memorial-calendars').innerHTML = months.map(([y, m]) => {
+    let html = `<div><div class="memorial-month-label">${MEMORIAL_MONTHS[m - 1]} ${y}</div><div class="memorial-cal">`;
+    html += 'SMTWTFS'.split('').map(d => `<div class="memorial-dayname">${d}</div>`).join('');
+    html += '<div></div>'.repeat(new Date(y, m - 1, 1).getDay());
+    const days = new Date(y, m, 0).getDate();
+    for (let d = 1; d <= days; d++) {
+      const ds = `${y}-${pad(m)}-${pad(d)}`;
+      if (ds > lastDate) html += `<div class="memorial-after">${d}</div>`;
+      else if (ds === lastDate) html += `<div class="memorial-last">${d}</div>`;
+      else {
+        const [bg, fg] = MEMORIAL_TILE_GREYS[Math.min(countsByDate[ds] || 0, 4)];
+        html += `<div style="background:${bg};color:${fg}">${d}</div>`;
+      }
+    }
+    return `${html}</div></div>`;
+  }).join('');
+
+  // A Chinese-language film ("original || English") goes by its English
+  // title in the running text. OTHER has no single place to name, so it
+  // drops the venue clause. The date never breaks across lines.
+  const [originalTitle, englishTitle] = String(last.title).split(' || ');
+  const title = englishTitle || originalTitle;
+  const venueName = last.venue !== 'OTHER' && venueFullNames[last.venue];
+  const venue = venueName && (VENUES_WITH_THE.has(last.venue) ? `the ${venueName}` : venueName);
+  const when = new Date(`${lastDate}T12:00:00`)
+    .toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+    .replace(/ (\d)/g, ' $1');
+  const key = document.createElement('span');
+  key.className = 'memorial-key';
+  document.getElementById('memorial-sentence').replaceChildren(key,
+    `Jim’s last logged screening was “${title}”${venue ? `, at ${venue}` : ''}, on ${when}.`);
+  document.getElementById('memorial-enter').textContent =
+    `See all ${films.length.toLocaleString('en-US')} screenings`;
+  return lastDate;
+}
+
+function enterDashboard({ animate = true, remember = true } = {}) {
+  if (remember) {
+    try { sessionStorage.setItem(MEMORIAL_ENTERED_KEY, '1'); } catch {}
+  }
+  const finish = () => {
+    if (!document.documentElement.classList.contains('show-memorial')) return;
+    document.documentElement.classList.remove('show-memorial');
+    memorialEl.classList.remove('is-leaving');
+    memorialInertEls.forEach(el => { el.inert = false; });
+    memorialInertEls = [];
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    finish();
+    return;
+  }
+  memorialEl.classList.add('is-leaving');
+  setTimeout(finish, MEMORIAL_FADE_MS);
+}
+
+// Lays the memorial over the dashboard (if the head script has not already)
+// and fills it in from every year's data file. Without ?memorial, data that
+// shows a screening within the gap lifts it again at once: the head script
+// read a stale manifest.
+function showMemorial() {
+  if (memorialRequested) return;
+  memorialRequested = true;
+  document.documentElement.classList.add('show-memorial');
+  memorialInertEls = [...document.body.children].filter(el => el !== memorialEl && !el.inert);
+  memorialInertEls.forEach(el => { el.inert = true; });
+  dashboardConfigPromise
+    .then(() => Promise.all(dashboardYears.map(year =>
+      fetch(DATA_FILES_BY_YEAR[year], { cache: 'no-store' }).then(r => r.json()))))
+    .then(files => {
+      const lastDate = renderMemorial(files.flatMap(data => data.films));
+      if (!IS_MEMORIAL_PREVIEW && !isPastMemorialGap(lastDate, getTodayStrInNewYork())) {
+        enterDashboard({ animate: false, remember: false });
+        return;
+      }
+      requestAnimationFrame(() => memorialEl.classList.add('is-ready'));
+    })
+    .catch(() => enterDashboard({ animate: false, remember: false }));
+}
+
+document.getElementById('memorial-enter').addEventListener('click', e => {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  enterDashboard();
+});
+if (document.documentElement.classList.contains('show-memorial')) showMemorial();
+
 // All-years mode keeps each year's film list around (keyed pairs in year
 // order) for the cumulative chart's per-year curves.
 let allYearsFilmsByYear = null;
@@ -3069,10 +3379,22 @@ const fmtDate = ds => new Date(ds+'T12:00:00').toLocaleDateString('en-US',{month
 // All-years mode anchors the data-day arithmetic to the latest logged year;
 // the combined FILMS list spans every year.
 const dashYear = IS_ALL_MODE ? dashboardYears[dashboardYears.length - 1] : firstDate.slice(0,4);
-const isCurrentDashboardYear = dashYear === DEFAULT_DASHBOARD_YEAR;
+// Final year: once more than MEMORIAL_GAP_DAYS pass after the last logged
+// screening (or under ?memorial), the latest year is treated as finished,
+// like an archive year. Its date range ends on the last screening; its
+// stats, cumulative chart and calendar run to December 31 with nothing left
+// pending; year-on-year comparisons set the whole year against the whole
+// previous one; and the forecast switch stays hidden. Every date check below
+// reads todayStr, so the final year sets it past the year's end.
+const isFinalYear = !IS_ALL_MODE && dashYear === DEFAULT_DASHBOARD_YEAR
+  && (IS_MEMORIAL_PREVIEW || isPastMemorialGap(lastDate, getTodayStrInNewYork()));
+const isCurrentDashboardYear = dashYear === DEFAULT_DASHBOARD_YEAR && !isFinalYear;
 setDashboardYearShell(dashYear);
 setCurrentYearMenuItem(dashYear);
-const todayStr = getTodayStrInNewYork();
+const todayStr = isFinalYear ? `${Number(dashYear) + 1}-01-01` : getTodayStrInNewYork();
+// The head script could not decide (no last screening date in the manifest),
+// so the memorial follows the data instead.
+if (isFinalYear && IS_MEMORIAL_LANDING) showMemorial();
 
 // Data-day rule (shared with the cumulative chart): the most recent day with
 // data is today in New York if a film is logged today, otherwise yesterday.
@@ -3312,11 +3634,14 @@ if (FILMS.length < 5) {
   document.querySelector('.charts-grid').style.display = 'none';
   document.querySelectorAll('.section').forEach(el => el.style.display = 'none');
   // The footer keeps only the spending note: the chart and table markers are
-  // claimed at render, which the return below skips.
-  const note = document.createElement('div');
-  note.className = 'sparse-note';
-  note.textContent = 'Charts will appear once there are five screenings.';
-  document.querySelector('.charts-grid').insertAdjacentElement('afterend', note);
+  // claimed at render, which the return below skips. A final year will get
+  // no more screenings, so it makes no promise of charts.
+  if (!isFinalYear) {
+    const note = document.createElement('div');
+    note.className = 'sparse-note';
+    note.textContent = 'Charts will appear once there are five screenings.';
+    document.querySelector('.charts-grid').insertAdjacentElement('afterend', note);
+  }
   return;
 }
 
@@ -3600,6 +3925,12 @@ const cumClosureSpan = (() => {
   const dayIdx = ds => Math.round((new Date(ds + 'T12:00:00') - new Date(yearFirst + 'T12:00:00')) / dayMsForStats);
   return { startIdx: Math.max(0, dayIdx(first) - 1), endIdx: dayIdx(last) };
 })();
+// In a final year the line stops on the last logged screening, and the rest
+// of the year takes the forecast band's grey, with no line or label in it.
+// Like the forecast band, the span opens on the last screening's day.
+const cumAfterLastIdx = isFinalYear
+  ? Math.round((new Date(lastDate + 'T12:00:00') - new Date(`${dashYear}-01-01T12:00:00`)) / dayMsForStats)
+  : null;
 // The closure label's wrappings, one to three lines, tried widest first.
 const CLOSURE_LABEL_WRAPS = [['Covid-19 cinema closure'], ['Covid-19 cinema', 'closure'], ['Covid-19', 'cinema', 'closure']];
 // Step points from a per-day cumulative array, matching the single-year
@@ -3657,7 +3988,7 @@ function renderCumulativeChart(anim) {
   }
   const todayIdx = Math.round((new Date(todayStr + 'T12:00:00') - yearStart) / dayMs);
   const hasFilmToday = !!dateCounts[todayStr];
-  if (!IS_ALL_MODE) dataDayIdx = Math.max(0, Math.min(daysInYear - 1, hasFilmToday ? todayIdx : todayIdx - 1));
+  if (!IS_ALL_MODE) dataDayIdx = cumAfterLastIdx ?? Math.max(0, Math.min(daysInYear - 1, hasFilmToday ? todayIdx : todayIdx - 1));
   // Forecast visibility runs 0..1. Static renders sit at the endpoints;
   // toggle-animation frames pass intermediate values, so the axes rescale
   // and the forecast layer fades in step, like the bar charts' toggles.
@@ -3666,8 +3997,9 @@ function renderCumulativeChart(anim) {
   const fcst = p > 0 && cumForecast ? cumForecast : null;
   const forecastTarget = anim ? anim.on : p === 1;
   // The axis ends with the month of the day after the data day, so the next
-  // month joins it only once the data reaches the current one's last day.
-  const dayAfterData = IS_ALL_MODE ? daysInYear - 1 : Math.min(daysInYear - 1, dataDayIdx + 1);
+  // month joins it only once the data reaches the current one's last day. A
+  // final year's axis runs through December, past the end of its line.
+  const dayAfterData = IS_ALL_MODE || cumAfterLastIdx != null ? daysInYear - 1 : Math.min(daysInYear - 1, dataDayIdx + 1);
   const baseEndMonth = new Date(yearStart.getTime() + dayAfterData * dayMs).getMonth();
   const baseEndMonthLastDay = new Date(parseInt(chartYear), baseEndMonth + 1, 0, 12, 0, 0);
   const baseEndIdx = Math.min(daysInYear - 1, Math.round((baseEndMonthLastDay - yearStart) / dayMs));
@@ -3949,6 +4281,17 @@ function renderCumulativeChart(anim) {
     ).join('');
   }
 
+  // A final year's days after the last screening: the forecast band's grey
+  // and gridline repaint (joining the hover halo's backdrop), unlabelled.
+  let afterLastLayer = '';
+  if (cumAfterLastIdx != null && cumAfterLastIdx < daysInYear - 1) {
+    const bandX = xScale(cumAfterLastIdx);
+    const bandW = xScale(daysInYear - 1) - bandX;
+    const bandRect = `<rect x="${bandX.toFixed(1)}" y="${MT}" width="${bandW.toFixed(1)}" height="${innerH - 0.75}" fill="rgb(210,209,198)"/>`;
+    ringBackdropLayers += `<g clip-path="url(#cum-plot-clip)">${bandRect}</g>`;
+    afterLastLayer = `<g clip-path="url(#cum-plot-clip)">${bandRect}${gridAcross(bandX, bandX + bandW, offAxis, 'rgb(192,192,191)')}</g>`;
+  }
+
   // The hover label follows The Economist's interactive charts: the date
   // over the count, in the chart subtitle's weight, 5px from a trace line
   // that runs on above the plot to the top of the date; the label sits to
@@ -4007,7 +4350,7 @@ function renderCumulativeChart(anim) {
         `<path d="${pts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xScale(pt.x).toFixed(1)},${yScale(pt.y).toFixed(1)}`).join(' ')}" fill="none" stroke="rgb(189,189,175)" stroke-width="3" stroke-linejoin="bevel"/>`
       ).join('')}</g>`
     : '';
-  container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;overflow:visible;">${plotClip}${yAxis}${xAxis}${closureLayer}${forecastLayer}${yearLayer}<g clip-path="url(#cum-line-clip)"><path d="${pathD}" fill="none" stroke="var(--chart-red)" stroke-width="3" stroke-linejoin="bevel"/>${pastPathD ? `<path d="${pastPathD}" fill="none" stroke="var(--chart-red)" stroke-width="3" stroke-linejoin="bevel"/>` : ''}</g>${hoverLine}${ringMask}${hoverDot}${hoverRing}${hoverLabelHalo}${hoverLabel}${hoverZone}</svg>`;
+  container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;overflow:visible;">${plotClip}${yAxis}${xAxis}${closureLayer}${afterLastLayer}${forecastLayer}${yearLayer}<g clip-path="url(#cum-line-clip)"><path d="${pathD}" fill="none" stroke="var(--chart-red)" stroke-width="3" stroke-linejoin="bevel"/>${pastPathD ? `<path d="${pastPathD}" fill="none" stroke="var(--chart-red)" stroke-width="3" stroke-linejoin="bevel"/>` : ''}</g>${hoverLine}${ringMask}${hoverDot}${hoverRing}${hoverLabelHalo}${hoverLabel}${hoverZone}</svg>`;
 
   const svg = container.querySelector('svg');
   const lineEl = svg.querySelector('.cum-hover-line');
@@ -5613,21 +5956,6 @@ const venueArr = Object.entries(venueCounts).sort((a,b) => {
   return b[1] - a[1];
 });
 const venueHalf = Math.ceil(venueArr.length / 2);
-const venueFullNames = {
-  METRO:'Metrograph', MOMA:'Museum of Modern Art', FLC:'Film at Lincoln Center',
-  AMC68:'AMC Lincoln Square', IFC:'IFC Center', AMC42:'AMC Empire', PARIS:'Paris Theater',
-  FORUM:'Film Forum', BAM:'Brooklyn Academy of Music', MOMI:'Museum of the Moving Image',
-  QUAD:'Quad Cinema', JAPSO:'Japan Society', ROXY:'Roxy Cinema',
-  ANTHO:'Anthology Film Archives', SVA:'SVA Theatre', CVILL:'Cinema Village',
-  AMC31:'AMC Kips Bay', REG13:'Regal Union Square', ANGEL:'Angelika Film Center',
-  NITEP:'Nitehawk Prospect Park', NITEW:'Nitehawk Williamsburg',
-  MET:'Metropolitan Museum of Art', AMC34:'AMC 34th Street', VEAST:'Village East by Angelika',
-  LOOK:'Look Dine-In Cinemas W57th', AMC84:'AMC 84th Street', AMC11:'AMC Village',
-  WHITBY:'Whitby Hotel', BEACON:'Beacon Theatre',
-  ALAMOM:'Alamo Drafthouse Lower Manhattan', SYMPH:'Symphony Space',
-  LENFE:'Lenfest Center for the Arts', TC:'Teachers College', LAND:'Landmark at 57 West',
-  SKIR:'NYU Skirball Center', OTHER:'Non-NYC or non-standard venues'
-};
 const venueRows = arr => arr.map(([v]) => {
   const venueTip = venueFullNames[v] ? `<span class="venue-tip">${escapeHtml(venueFullNames[v])}</span>` : '';
   return barRowMarkup(escapeHtml(v), escapeHtml(v) + venueTip, `venue-bar${v === 'OTHER' ? ' venue-bar-other' : ''}`);
