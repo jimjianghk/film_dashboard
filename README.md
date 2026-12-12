@@ -16,6 +16,8 @@ A year menu in the top-right corner links between every year listed in the data 
 
 Red *The Economist*-style masthead above an uppercase title ("{year} in cinema"), tucked tight against a light-weight font subtitle ("{first screening date}–{end date} · New York City"). Current year's end date uses the "end data day rule": today in New York if a film is logged today, otherwise yesterday. Archive end dates use the last screening date in the archive.
 
+While the end data day is on or before January 15, the current year's title opens on the previous year, then the digits that change flip over to the current year's like a split-flap departure board. Users who prefer reduced motion see the current year from the start.
+
 During June, a slim five-stripe pride accent in a softened rainbow palette extends from the right edge of the masthead. The accent is gated on the browser's real current month in New York time, independent of the dashboard year or its data. On page load the stripes drop into place one at a time, left to right; the cascade is disabled for users who prefer reduced motion.
 
 The masthead links back to the home page, i.e. the current-year dashboard at the top of the page, from both the dashboard and the definition page.
