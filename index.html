@@ -4041,15 +4041,17 @@ const cumAfterLastIdx = isFinalYear
 const CLOSURE_LABEL_WRAPS = [['Covid-19 cinema closure'], ['Covid-19 cinema', 'closure'], ['Covid-19', 'cinema', 'closure']];
 // Step points from a per-day cumulative array, matching the single-year
 // build: the line starts at the day before the first screening, rises over
-// one day at each jump, and runs flat to endIdx. A nonzero startIdx anchors
-// the line mid-year instead, for the average's past-years continuation.
+// one day at each jump, and runs flat to endIdx. A point at x = d stands at
+// the end of day d, so a rise on January 1 starts from x = -1, the start of
+// the year. A nonzero startIdx anchors the line mid-year instead, for the
+// average's past-years continuation.
 function cumStepPoints(cum, endIdx, startIdx = 0) {
   const points = [];
   if (startIdx > 0) points.push({x: startIdx, y: cum[startIdx]});
   for (let i = startIdx > 0 ? startIdx + 1 : 0; i <= endIdx; i++) {
     const prev = i ? cum[i - 1] : 0;
     if (cum[i] === prev) continue;
-    if (i >= 1 && (!points.length || points[points.length - 1].x < i - 1)) points.push({x: i - 1, y: prev});
+    if (!points.length || points[points.length - 1].x < i - 1) points.push({x: i - 1, y: prev});
     points.push({x: i, y: cum[i]});
   }
   if (!points.length || points[points.length - 1].x < endIdx) points.push({x: endIdx, y: cum[endIdx] || 0});
@@ -4102,13 +4104,12 @@ function renderCumulativeChart(anim) {
   cumForecastP = p;
   const fcst = p > 0 && cumForecast ? cumForecast : null;
   const forecastTarget = anim ? anim.on : p === 1;
-  // The axis ends with the month of the day after the data day, so the next
-  // month joins it only once the data reaches the current one's last day. A
-  // final year's axis runs through December, past the end of its line.
-  const dayAfterData = IS_ALL_MODE || cumAfterLastIdx != null ? daysInYear - 1 : Math.min(daysInYear - 1, dataDayIdx + 1);
-  const baseEndMonth = new Date(yearStart.getTime() + dayAfterData * dayMs).getMonth();
-  const baseEndMonthLastDay = new Date(parseInt(chartYear), baseEndMonth + 1, 0, 12, 0, 0);
-  const baseEndIdx = Math.min(daysInYear - 1, Math.round((baseEndMonthLastDay - yearStart) / dayMs));
+  // The axis ends where the data does, at the end of the data day, so a
+  // month still under way shows only its elapsed days, as The Economist
+  // draws one. All-years mode and a final year run through December, past
+  // the end of a final year's line.
+  const baseEndIdx = IS_ALL_MODE || cumAfterLastIdx != null ? daysInYear - 1 : dataDayIdx;
+  const baseEndMonth = new Date(yearStart.getTime() + baseEndIdx * dayMs).getMonth();
   const endMonth = p > 0 ? 11 : baseEndMonth;
   const endIdx = baseEndIdx + (daysInYear - 1 - baseEndIdx) * p;
   if (!IS_ALL_MODE) {
@@ -4118,7 +4119,7 @@ function renderCumulativeChart(anim) {
     Object.keys(dateCounts).sort().forEach(date => {
       const dayIdx = Math.round((new Date(date+'T12:00:00') - yearStart) / dayMs);
       if (dayIdx > dataDayIdx) return;
-      if (dayIdx >= 1 && lastDayIdx < dayIdx - 1) {
+      if (!points.length || lastDayIdx < dayIdx - 1) {
         points.push({x: dayIdx - 1, y: cum});
       }
       cum += dateCounts[date];
@@ -4129,7 +4130,9 @@ function renderCumulativeChart(anim) {
       points.push({x: dataDayIdx, y: cum});
     }
   }
-  const xScale = day => ML + (day / endIdx) * innerW;
+  // Day d's point stands at its end, so the axis runs from the start of
+  // January 1 (d = -1) to the end of day endIdx.
+  const xScale = day => ML + ((day + 1) / (endIdx + 1)) * innerW;
   const offAxis = cumAxis(total);
   const onAxis = cumForecast ? cumAxis(Math.max(total, cumForecast.maxHi), 0) : offAxis;
   const axisTop = offAxis.top + (onAxis.top - offAxis.top) * p;
@@ -4165,25 +4168,46 @@ function renderCumulativeChart(anim) {
   const months = useShortLabels
     ? ['J','F','M','A','M','J','J','A','S','O','N','D']
     : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  // Ticks mark each month's start. In The Economist's proportions (2pt, 3pt
+  // and 5pt in print), the year's first and last ticks are five-thirds the
+  // length of a month's, and the closing tick of a month still under way
+  // two-thirds.
+  const MONTH_TICK = 5, SHORT_TICK = MONTH_TICK * 2 / 3, YEAR_TICK = MONTH_TICK * 5 / 3;
+  const tickLine = (x, len, op = '') => `<line x1="${x}" x2="${x}" y1="${MT+innerH+0.75}" y2="${(MT+innerH+0.75+len).toFixed(2)}" stroke="var(--text)" stroke-width="1.5"${op}/>`;
+  // The day whose end starts month m; December's end for m = 12.
+  const monthEdge = m => m > 11 ? daysInYear - 1 : Math.round((new Date(parseInt(chartYear), m, 1, 12, 0, 0) - yearStart) / dayMs) - 1;
+  // A month cut short by the axis end keeps its label centred under the stub,
+  // moved right only as far as leaves 5/16em (The Economist's tightest) after
+  // the previous label, held inside the chart's edge, and dropped if it then
+  // overlaps the previous label.
+  const labelFontPx = rootFontPx();
+  const labelGap = labelFontPx * 5 / 16;
+  let prevLabelRight = -Infinity;
   let xAxis = '';
   for (let m = 0; m <= endMonth; m++) {
     const alpha = m <= baseEndMonth ? 1 : p;
     if (alpha <= 0.001) continue;
     const op = alpha < 1 ? ` opacity="${alpha.toFixed(3)}"` : '';
-    const monthStart = new Date(chartYear + '-' + String(m+1).padStart(2,'0') + '-01T12:00:00');
-    const dayIdx = Math.min(Math.round((monthStart - yearStart) / dayMs), endIdx);
-    const x = xScale(dayIdx);
-    xAxis += `<line x1="${x}" x2="${x}" y1="${MT+innerH+0.75}" y2="${MT+innerH+5.75}" stroke="var(--text)" stroke-width="1.5"${op}/>`;
-    let nextIdx = endIdx;
-    if (m < 11) {
-      const nextMonthStart = new Date(chartYear + '-' + String(m+2).padStart(2,'0') + '-01T12:00:00');
-      nextIdx = Math.min(Math.round((nextMonthStart - yearStart) / dayMs), endIdx);
+    const startEdge = Math.min(monthEdge(m), endIdx);
+    const fullEnd = monthEdge(m + 1);
+    const endEdge = Math.min(fullEnd, endIdx);
+    const x = xScale(startEdge);
+    xAxis += tickLine(x, m === 0 ? YEAR_TICK : MONTH_TICK, op);
+    const labelW = measureLabel(months[m], labelFontPx, 350);
+    let labelX = (x + xScale(endEdge)) / 2;
+    if (endEdge < fullEnd && m <= baseEndMonth) {
+      labelX = Math.min(Math.max(labelX, prevLabelRight + labelGap + labelW / 2), W - labelW / 2);
+      if (labelX - labelW / 2 < prevLabelRight) continue;
     }
-    const labelX = (x + xScale(nextIdx)) / 2;
-    xAxis += `<text x="${labelX}" y="${MT+innerH+MONTH_LABEL_Y}" text-anchor="middle" font-family="'Dashboard Sans',sans-serif" font-size="1rem" font-weight="350" fill="var(--text)"${op}>${months[m]}</text>`;
+    prevLabelRight = labelX + labelW / 2;
+    xAxis += `<text x="${labelX.toFixed(2)}" y="${MT+innerH+MONTH_LABEL_Y}" text-anchor="middle" font-family="'Dashboard Sans',sans-serif" font-size="1rem" font-weight="350" fill="var(--text)"${op}>${months[m]}</text>`;
   }
-  const xEnd = xScale(endIdx);
-  xAxis += `<line x1="${xEnd}" x2="${xEnd}" y1="${MT+innerH+0.75}" y2="${MT+innerH+5.75}" stroke="var(--text)" stroke-width="1.5"/>`;
+  // The closing tick is the year's long one at December's end, a month's
+  // when the data day ends its month, and otherwise the short one; with the
+  // forecast on it grows into the year's as it slides to December's end.
+  const dayAfterBaseEnd = new Date(yearStart.getTime() + (baseEndIdx + 1) * dayMs);
+  const baseEndTick = baseEndIdx === daysInYear - 1 ? YEAR_TICK : dayAfterBaseEnd.getDate() === 1 ? MONTH_TICK : SHORT_TICK;
+  xAxis += tickLine(xScale(endIdx), baseEndTick + (YEAR_TICK - baseEndTick) * p);
   // The Economist forecast treatment: a grey band shades the forecast span
   // (top edge on the top gridline, bottom clear of the baseline, left edge
   // on the data day), a "Forecast" label at the top, the
@@ -4242,9 +4266,12 @@ function renderCumulativeChart(anim) {
     // stroke to the nearest point of the label's ink, against the gap from
     // the ink's right edge to the band.
     const lastDay = daysInYear - 1;
-    const settledBandW = innerW * (lastDay - fcst.startIdx) / lastDay;
+    const settledBandW = innerW * (lastDay - fcst.startIdx) / daysInYear;
     const fontPx = rootFontPx();
-    const daysPerPx = lastDay / innerW;
+    // Day d sits (d + 1) / daysPerPx from the plot's left edge; the pixel
+    // positions below drop the + 1 from all alike, which keeps every
+    // distance between them.
+    const daysPerPx = daysInYear / innerW;
     const vPerPx = onAxis.top / innerH;
     const labelDays = measureLabel('Forecast', fontPx, 400) * daysPerPx;
     // The label's ink box, in axis values, between gridlines gap steps
@@ -4363,8 +4390,8 @@ function renderCumulativeChart(anim) {
     const lineCrosses = ({ left, textW, top, bottom }) => {
       const vLow = (MT + innerH - bottom) / innerH * axisTop;
       const vHigh = (MT + innerH - top) / innerH * axisTop;
-      const d0 = Math.max(0, Math.floor((left - 4 - ML) / innerW * endIdx));
-      const d1 = Math.min(cumByDay.length - 1, Math.ceil((left + textW + 4 - ML) / innerW * endIdx));
+      const d0 = Math.max(0, Math.floor((left - 4 - ML) / innerW * (endIdx + 1) - 1));
+      const d1 = Math.min(cumByDay.length - 1, Math.ceil((left + textW + 4 - ML) / innerW * (endIdx + 1) - 1));
       for (let d = d0; d <= d1; d++) {
         const prev = cumByDay[Math.max(0, d - 1)];
         if (Math.min(prev, cumByDay[d]) <= vHigh && Math.max(prev, cumByDay[d]) >= vLow) return true;
@@ -4471,7 +4498,7 @@ function renderCumulativeChart(anim) {
   const showHover = (clientX, allowClamp = false) => {
     const r = svg.getBoundingClientRect();
     const svgX = (clientX - r.left) * (W / r.width);
-    const rawDayIdx = Math.round((svgX - ML) / innerW * endIdx);
+    const rawDayIdx = Math.round((svgX - ML) / innerW * (endIdx + 1) - 1);
     const maxHoverIdx = fcst || (IS_ALL_MODE && allYearsCum.pastAvg) ? daysInYear - 1 : dataDayIdx;
     if (rawDayIdx > maxHoverIdx && !allowClamp) { hideHover(); return; }
     const dayIdx = Math.max(0, Math.min(maxHoverIdx, rawDayIdx));
