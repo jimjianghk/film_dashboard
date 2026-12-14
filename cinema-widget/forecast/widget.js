@@ -71,6 +71,34 @@ const fits = (s, font, w) => s.length * font * 0.62 <= w;
 const card = (it, h, w, ctx) => { const full = shortDay(it.d, ctx) + " · " + place(it.v), meta = fits(full, 13, w) ? full : place(it.v), one = fits(it.t, 13, w);
   return Link(LOG, HStack({ spacing: 10, height: h, maxWidth: "infinity" }, badge(it.r, 24, 13),
     VStack({ align: "leading", spacing: 2, maxWidth: "infinity" }, t(it.t, 13, "semibold", { lineLimit: one ? 1 : 2, ...LEFT }), one ? second(meta, 13, LEFT) : null))); };
+// medium: the latest screenings as 1 paragraph, each its rating then its title, titles wrapping from line to line.
+// A widget lays out no such run of text and badges, so the lines are set here: each word is measured by the shapes of its
+// letters, a little wide, so that no line runs out. A screening that would spill past the last line is left out whole.
+const NARROW = "ijl.,:;'’!|", SEMI = "frtI-", WIDE = "mwMW@&", CJK = /[⺀-鿿가-힯豈-﫿＀-￯]/;
+const widthOf = (s, font) => { let w = 0; for (const ch of s) w += CJK.test(ch) ? 1 : ch === " " || NARROW.includes(ch) ? 0.28 : SEMI.includes(ch) ? 0.4 : WIDE.includes(ch) ? 0.86 : /[A-Z]/.test(ch) ? 0.68 : /[0-9]/.test(ch) ? 0.62 : 0.56; return w * font * 1.06; };
+const wordsOf = title => title.split(/\s+/).filter(Boolean).flatMap(w => (CJK.test(w) ? [...w].map((ch, i) => ({ s: ch, join: i ? "" : " " })) : [{ s: w, join: " " }]));
+const flow = (items, width, most, font, bs) => {
+  const lines = [[]], GAP = 14, AFTER = 6;
+  let x = 0;
+  for (const it of items) {
+    const keep = lines.map(l => l.map(p => ({ ...p }))), keepX = x, words = wordsOf(it.t);
+    if (!words.length) continue;
+    if (x && x + GAP + bs + AFTER + widthOf(words[0].s, font) > width) { lines.push([]); x = 0; }
+    lines[lines.length - 1].push({ r: it.r, lead: x ? GAP : 0 }); x += (x ? GAP : 0) + bs;
+    let seg = null;
+    for (const w of words) {
+      let lead = seg ? widthOf(w.join, font) : AFTER;
+      if (x + lead + widthOf(w.s, font) > width) { lines.push([]); x = 0; seg = null; lead = 0; }
+      if (seg) seg.s += w.join + w.s; else lines[lines.length - 1].push(seg = { s: w.s, lead });
+      x += lead + widthOf(w.s, font);
+    }
+    if (lines.length > most) { lines.length = 0; lines.push(...keep); x = keepX; break; }
+  }
+  return lines.filter(l => l.length);
+};
+const paragraph = (items, width, most, font, bs, lineH, gap) => Link(LOG, VStack({ align: "leading", spacing: gap, maxWidth: "infinity", frameAlign: "topLeading", label: "Latest screenings" },
+  flow(items, width, most, font, bs).map(line => HStack({ spacing: 0, height: lineH, maxWidth: "infinity", frameAlign: "leading" },
+    line.map(p => (p.s == null ? HStack({ padding: { leading: p.lead } }, badge(p.r, bs, 13)) : t(p.s, font, "medium", { padding: { leading: p.lead } })))))));
 // small: 1 screening a page. large: a line of the log, as the site's table.
 const page = (it, h, ctx) => Link(LOG, VStack({ align: "leading", spacing: 4, height: h, maxWidth: "infinity" }, t(it.t, 13, "semibold", { lineLimit: 3, ...LEFT }), Spacer({ minLength: 0 }),
   HStack({ spacing: 8 }, badge(it.r, 28, 15), VStack({ align: "leading", spacing: 0 }, second(shortDay(it.d, ctx), 13), second(place(it.v), 13)))));
@@ -114,18 +142,20 @@ widget = {
     ctx.state.fc = cut < dayAt(year, 3, 1) ? { wait: true } : end >= days.length - 1 ? null : forecast(now, year, cut, past.lists);
     ctx.state.year = year;
     ctx.state.days = days;
-    ctx.state.recent = films.slice(-20).reverse().map(f => ({ d: f.date, t: String(f.title).split(" || ")[0], v: String(f.venue || ""), r: f.rating >= 1 && f.rating <= 10 ? Math.round(f.rating) : null }));
+    // The latest screenings that the medium paragraph holds (3 lines of 302 pt): every size shows these.
+    const latestFilms = films.slice(-20).reverse().map(f => ({ d: f.date, t: String(f.title).split(" || ")[0], v: String(f.venue || ""), r: f.rating >= 1 && f.rating <= 10 ? Math.round(f.rating) : null }));
+    ctx.state.recent = latestFilms.slice(0, Math.max(1, flow(latestFilms, 302, 3, 15, 20).flat().filter(p => p.s == null).length));
   },
   actions: {
     async refresh(ctx) { await widget.load(ctx); },
     flip(ctx) { ctx.state.smallList = !ctx.state.smallList; },   // small turns between the count and the latest screenings
   },
-  leftOut: { small: ["refresh"], medium: ["flip"], large: ["flip"], extraLarge: ["flip"] },
+  leftOut: { small: ["refresh"], medium: ["refresh", "flip"], large: ["flip"], extraLarge: ["flip"] },
   render(ctx) {
     const s = ctx.state, f = ctx.family, W = ctx.width, H = ctx.height;
     if (!s.year || !s.days) return VStack({ ...root, align: "leading", spacing: 0 }, Icon("ticket", { font: f === "small" ? 34 : 48, style: "duotone", color: ink, fill: red, label: "Cinema" }), Spacer(),
       t("Cinema log", f === "small" ? 17 : 20, "semibold"), second("One moment", 15, { padding: { top: 4 } }));
-    const end = endIndex(s.days, s.year, ctx.now), count = s.days.slice(0, end + 1).reduce((a, v) => a + v, 0), items = s.recent || [], over = end >= s.days.length - 1;
+    const items = s.recent || [], end = endIndex(s.days, s.year, ctx.now), count = s.days.slice(0, end + 1).reduce((a, v) => a + v, 0), over = end >= s.days.length - 1;
     const big = (font, o = {}) => t(count, font, "bold", { contentTransition: "numericText", accentable: true, ...o });
     // The forecast: the site's year-end figure in its red, with its 70% margin. Before Mar 1 it waits; once the year is over the count is final.
     const fcLabel = over ? "Final count" : "On pace for";
@@ -140,9 +170,13 @@ widget = {
         second("Screenings", 15), big(34), Spacer(), second(fcLabel, 13), fcValue(20)), flip(true));
     }
     if (f === "medium") {
-      const side = VStack({ align: "leading", spacing: 0, width: 100, padding: { top: 4 } }, second("Screenings", 13), big(34), Spacer({ minLength: 0 }), second(fcLabel, 13), fcValue(20));
-      const h = (H - 68) / 2, w = W - 40 - 100 - 14 - 34;
-      return HStack({ ...root, align: "top", spacing: 14, padding: { horizontal: 4, bottom: 4 } }, side, latest(items.map(it => card(it, h, w, ctx))));
+      // 1 line: the count, then where the site's forecast has the year end. Under it, as many screenings as the lines hold.
+      const pace = over ? [second("screenings in " + s.year, 17, { padding: { leading: 8 } })]
+        : !s.fc || s.fc.wait ? [second("so far, forecast from Mar 1", 17, { padding: { leading: 8 } })]
+        : [second("on pace for", 17, { padding: { leading: 8, trailing: 6 } }), t(Math.max(s.fc.n, count), 17, "bold", { color: red, contentTransition: "numericText" }), s.fc.pm ? second("±" + s.fc.pm, 13, { padding: { leading: 4 } }) : null];
+      const head = HStack({ spacing: 0, align: "baseline", height: 41, label: over ? count + " screenings in " + s.year : !s.fc || s.fc.wait ? count + " screenings so far" : count + " screenings, on pace for " + Math.max(s.fc.n, count) + ", plus or minus " + s.fc.pm }, big(34), pace);
+      const lineH = 20, gap = 4, most = Math.max(1, Math.floor((H - 40 - 41 - 10 + gap) / (lineH + gap)));
+      return VStack({ ...root, align: "leading", spacing: 10, frameAlign: "topLeading" }, head, paragraph(items, W - 40, most, 15, lineH, lineH, gap));
     }
     // large and extraLarge: the count and the forecast side by side, (extraLarge) the year in days, then the latest screenings.
     const xl = f === "extraLarge", topH = 61;
