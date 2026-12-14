@@ -3886,33 +3886,51 @@ const axisOf = (maxVal, step, minIntervals, overshoot = AXIS_OVERSHOOT) => {
   const intervals = Math.max(minIntervals, Math.ceil(maxVal / step - overshoot));
   return { step, intervals, max: intervals * step, top: Math.max(intervals * step, maxVal) };
 };
-// The cumulative chart has four to six intervals: its step is 5 up to 30
-// screenings, and past that the smallest multiple of 10 that keeps to six.
-// A forecast stays under the top gridline, its confidence area included.
-function cumAxis(maxVal, overshoot) {
-  let step = maxVal <= 30 ? 5 : 10;
-  let axis = axisOf(maxVal, step, 4, overshoot);
-  while (axis.intervals > 6) axis = axisOf(maxVal, step += 10, 4, overshoot);
-  return axis;
+// The steps of The Economist's y-axes: 1, 2 or 5 times a power of ten, or
+// as a second choice 3 times one, which between them make 92% of the axes
+// in 86 issues of 2025-26 (the rest are mostly 25s); never 4, 6 or 7. The
+// second number is what an unround step costs against the interval count.
+const AXIS_STEPS = [[1, 0], [2, 0], [5, 0], [3, 0.35]];
+// The cumulative chart's number of intervals goes by the plot's height, as
+// in print: the gridlines stand 2.6 label heights apart where they can (the
+// magazine's median) and never under 2, with four to eight intervals (eight
+// being the most the magazine uses). The step is never under 5, so a year
+// starts at 0 to 20 by 5. A forecast stays under the top gridline, its
+// confidence area included.
+function cumAxis(maxVal, height, overshoot) {
+  const labelPx = rootFontPx();
+  const maxIntervals = Math.max(4, Math.min(8, Math.floor(height / (2 * labelPx))));
+  const target = height / (2.6 * labelPx);
+  let best = null, bestCost = Infinity;
+  for (let unit = 1; unit <= Math.max(maxVal, 20) * 10; unit *= 10) {
+    for (const [multiple, unround] of AXIS_STEPS) {
+      const step = multiple * unit;
+      if (step < 5) continue;
+      const axis = axisOf(maxVal, step, 4, overshoot);
+      if (axis.intervals > maxIntervals) continue;
+      const off = Math.log(axis.intervals / target);
+      const cost = (off < 0 ? -1.25 * off : off) + unround + (axis.top - maxVal) / axis.top;
+      if (cost < bestCost) { best = axis; bestCost = cost; }
+    }
+  }
+  return best;
 }
 // The bar charts' number of intervals goes by the length of the count axis
 // on screen, which differs far more between them: about four up the flat
 // runtime chart, five or six across the rating and decade charts on a phone
 // and seven on a desktop, and never more than seven on a phone or eight on a
-// desktop. The step is the one that comes closest to that, rather above it
-// than below, less a little for an unround step (15s and 25s are left out
-// altogether) or for an axis running on past the data, with the gridlines
-// kept minSpacing(max) pixels apart. The step is that of the full count,
+// desktop. The step, one of AXIS_STEPS, is the one that comes closest to
+// that, rather above it than below, less a little for an unround step or
+// for an axis running on past the data, with the gridlines kept
+// minSpacing(max) pixels apart. The step is that of the full count,
 // stepMax, so unique titles only slide the lines.
-const BAR_STEPS = [[1, 0], [2, 0], [5, 0], [3, 0.35], [4, 0.35], [6, 0.35]];
 function barAxis(maxVal, stepMax, length, minSpacing) {
   const target = 1.32 * Math.sqrt(length / rootFontPx());
   const maxIntervals = window.matchMedia('(max-width: 800px)').matches ? 7 : 8;
   let best = 1, bestCost = Infinity;
   for (let unit = 1; unit <= stepMax * 10; unit *= 10) {
-    for (const [multiple, unround] of BAR_STEPS) {
+    for (const [multiple, unround] of AXIS_STEPS) {
       const step = multiple * unit;
-      if (step === 6) continue; // 60s fill a gap that 6s need not
       const axis = axisOf(stepMax, step, 1);
       if (axis.intervals > 1 && (axis.intervals > maxIntervals || length / axis.intervals < minSpacing(axis.max))) continue;
       const off = Math.log(axis.intervals / target);
@@ -4133,8 +4151,8 @@ function renderCumulativeChart(anim) {
   // Day d's point stands at its end, so the axis runs from the start of
   // January 1 (d = -1) to the end of day endIdx.
   const xScale = day => ML + ((day + 1) / (endIdx + 1)) * innerW;
-  const offAxis = cumAxis(total);
-  const onAxis = cumForecast ? cumAxis(Math.max(total, cumForecast.maxHi), 0) : offAxis;
+  const offAxis = cumAxis(total, innerH);
+  const onAxis = cumForecast ? cumAxis(Math.max(total, cumForecast.maxHi), innerH, 0) : offAxis;
   const axisTop = offAxis.top + (onAxis.top - offAxis.top) * p;
   const yScale = v => MT + innerH - (v / axisTop) * innerH;
   const pathD = points.map((p, i) =>
