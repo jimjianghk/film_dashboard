@@ -41,9 +41,10 @@ const stepsOf = (F, ch) => {
   return STEPS.get(key);
 };
 // A line of runs in the headline face on 1 baseline. runs: [{ text, em: the font size in points, face, color, gap: points before it }].
+// box: the height above and below the baseline. Pieces of 1 line set apart (at its 2 ends) share 1 box, so that their baselines meet.
 const runsBox = runs => { const asc = Math.max(...runs.map(r => r.face.top * r.em / r.face.upm)), desc = Math.max(...runs.map(r => -r.face.bottom * r.em / r.face.upm)); return { asc, h: asc + desc }; };
-const setRuns = (runs, o = {}) => {
-  const { asc, h } = runsBox(runs), kids = [];
+const setRuns = (runs, o = {}, box = runsBox(runs)) => {
+  const { asc, h } = box, kids = [];
   let x = 0;
   for (const r of runs) {
     const F = r.face, s = r.em / F.upm, H = (F.top - F.bottom) * s;
@@ -210,11 +211,12 @@ widget = {
     }
     if (f === "medium") {
       // 1 line: the count, then where the site's forecast has the year end. Under it, as many screenings as the lines hold.
-      // All of it in the headline face, on 1 baseline: the count in red at weight 700, the rest in gray at weight 400 and half
-      // its size, as the site sets its date beside its title.
-      const rest = over ? "screenings in " + s.year : !s.fc || s.fc.wait ? "so far, forecast from Mar 1" : "on pace for " + Math.max(s.fc.n, count) + (s.fc.pm ? " ±" + s.fc.pm : "");
-      const runs = [{ text: count, em: 44, face: FACE.bold, color: red }, { text: rest, em: 22, face: FACE.regular, color: gray, gap: 8 }];
-      const HEAD = Math.ceil(runsBox(runs).h), head = setRuns(runs, { accentable: true, label: count + " " + (rest.startsWith("on") ? "screenings, " + rest.replace("±", "plus or minus ") : rest) });
+      // All of it in the headline face, on 1 baseline: the count at the left in red at weight 700, the subtitle at the right
+      // in gray at weight 400.
+      const rest = over ? "screenings in " + s.year : !s.fc || s.fc.wait ? "so far, forecast from Mar 1" : "on pace for " + Math.max(s.fc.n, count) + (s.fc.pm ? "±" + s.fc.pm : "");
+      const lead = { text: count, em: 44, face: FACE.bold, color: red }, sub = { text: rest, em: 28, face: FACE.regular, color: gray }, box = runsBox([lead, sub]), HEAD = Math.ceil(box.h);
+      const head = HStack({ spacing: 0, align: "top", height: HEAD, maxWidth: "infinity" }, setRuns([lead], { accentable: true, label: count + " screenings" }, box), Spacer({ minLength: 8 }),
+        setRuns([sub], { label: rest.replace("±", ", plus or minus ") }, box));
       const { font, badge: bs, lineH, gap } = PARA, most = Math.min(PARA.lines, Math.max(1, Math.floor((H - 40 - HEAD - 8 + gap) / (lineH + gap))));
       return VStack({ ...root, align: "leading", spacing: 8, frameAlign: "topLeading" }, head, paragraph(items, W - 40, most, font, bs, lineH, gap));
     }
