@@ -26,6 +26,35 @@ const partsOf = day => { const d = new Date(day * DAY); return { year: d.getUTCF
 const sayDay = (day, locale, options = { weekday: "short", month: "short", day: "numeric" }) => formatOf(locale, { ...options, timeZone: "UTC" }).format(new Date(day * DAY));
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
 
+// The count in the site's headline face, Dashboard Sans Headline at weight 700, as its big stat numbers are. A widget can use
+// only the iPhone's fonts, so each digit is its outline from fonts/sans-headline.woff2, drawn as 1 shape, and the digits are
+// set by the font's own advances and its kerning pairs (as a browser applies them). Font units, y up from the baseline.
+const HEADLINE = { upm: 1000, top: 713, bottom: -12,
+  adv: [406, 265, 378, 390, 372, 389, 404, 352, 403, 404],
+  kern: { "24": -3, "41": -12, "47": -12, "51": -4, "52": -2, "57": -2, "67": -2, "74": -39, "75": -2 },
+  d: [
+    "M21 169L21 531Q21 615 70 664Q119 712 203 712Q287 712 336 664Q385 615 385 531L385 169Q385 84 336 36Q287 -12 203 -12Q150 -12 108 10Q67 31 44 72Q21 113 21 169ZM240 162L240 538Q240 562 230 574Q221 586 203 586Q166 586 166 538L166 162Q166 138 176 126Q185 113 203 113Q221 113 230 126Q240 138 240 162Z",
+    "M94 510L6 510L6 610Q70 612 98 636Q126 659 131 700L238 700L238 0L94 0Z",
+    "M129 309Q175 367 196 404Q218 442 218 481L218 541Q218 589 181 589Q163 589 152 577Q142 565 142 542L142 425L13 445L13 543Q13 623 60 668Q107 712 192 712Q275 712 320 668Q365 625 365 538L365 502Q365 450 346 403Q327 356 301 318Q275 281 236 234Q209 198 193 172Q177 147 172 122L360 122L360 0L20 0L20 88Q20 126 35 164Q50 201 72 232Q93 263 129 309Z",
+    "M15 151L15 251L149 251L149 161Q149 137 159 125Q169 113 187 113Q206 113 216 124Q227 136 227 159L227 266Q227 290 216 305Q204 320 177 320L150 320L150 425L177 425Q204 425 214 438Q225 452 225 476L225 542Q225 565 216 577Q207 589 188 589Q170 589 160 576Q149 563 149 540L149 479L15 479L15 546Q15 626 64 670Q112 713 195 713Q278 713 324 669Q370 625 370 543L370 502Q370 447 344 407Q317 367 249 355L249 385Q300 380 327 356Q354 333 364 300Q373 267 373 222L373 165Q373 109 350 70Q327 30 286 9Q244 -12 189 -12Q109 -12 62 31Q15 74 15 151Z",
+    "M180 548L199 552L98 239L369 239L369 130L7 130L7 230L159 700L323 700L323 0L180 0Z",
+    "M17 147L17 231L150 241L150 161Q150 137 160 125Q170 113 189 113Q208 113 218 124Q228 135 228 158L228 321Q228 344 218 356Q209 367 189 367Q174 367 163 356Q152 345 152 321L152 304L24 319L35 700L353 700L353 576L155 576L151 441Q183 481 246 481Q308 481 341 442Q374 402 374 335L374 160Q374 79 326 34Q277 -12 193 -12Q111 -12 64 30Q17 72 17 147Z",
+    "M21 164L21 526Q21 614 72 663Q122 712 208 712Q291 712 334 670Q378 628 378 553L378 524L243 503L243 538Q243 562 234 574Q224 587 205 587Q166 587 166 538L166 424Q184 442 204 450Q225 459 252 459Q287 459 318 444Q348 428 367 395Q386 362 386 314L386 161Q386 80 336 34Q287 -12 201 -12Q120 -12 70 34Q21 81 21 164ZM241 159L241 296Q241 318 231 330Q221 342 203 342Q166 342 166 296L166 159Q166 136 176 124Q185 113 203 113Q221 113 231 124Q241 136 241 159Z",
+    "M178 502Q191 538 206 576L5 576L5 700L344 700L344 601Q336 582 326 555Q298 480 278 406Q258 331 244 242Q231 152 231 59L231 0L86 0L86 19Q86 113 97 192Q108 272 126 344Q145 415 178 502Z",
+    "M16 161L16 226Q16 279 36 316Q56 354 96 374Q59 393 41 426Q23 460 23 508L23 544Q23 595 45 633Q67 671 108 692Q148 713 202 713Q255 713 296 692Q336 671 358 633Q380 595 380 544L380 508Q380 460 362 426Q344 393 307 374Q347 354 367 316Q387 279 387 226L387 161Q387 108 364 68Q340 29 298 8Q256 -12 202 -12Q147 -12 105 8Q63 29 40 68Q16 108 16 161ZM240 156L240 268Q240 291 230 303Q220 315 202 315Q183 315 174 303Q164 291 164 268L164 156Q164 107 202 107Q220 107 230 120Q240 132 240 156ZM240 466L240 548Q240 570 230 582Q220 594 202 594Q183 594 174 582Q164 570 164 548L164 466Q164 444 174 432Q184 421 202 421Q220 421 230 433Q240 445 240 466Z",
+    "M27 148L27 177L161 197L161 161Q161 137 171 125Q181 113 199 113Q238 113 238 161L238 277Q204 242 154 242Q119 242 88 258Q57 273 38 306Q18 338 18 387L18 539Q18 620 68 666Q118 712 204 712Q285 712 334 666Q383 620 383 536L383 174Q383 86 334 37Q285 -12 199 -12Q117 -12 72 30Q27 73 27 148ZM238 405L238 542Q238 565 228 576Q219 588 201 588Q183 588 174 576Q164 565 164 542L164 405Q164 382 174 370Q183 359 201 359Q238 359 238 405Z",
+  ] };
+// Each outline as Path steps, its x a share of the digit's advance and its y a share of the face's height, from the top.
+const GLYPHS = HEADLINE.d.map((s, dg) => { const H = HEADLINE.top - HEADLINE.bottom, adv = HEADLINE.adv[dg];
+  return [...s.matchAll(/([MLQCZ])([^MLQCZ]*)/g)].map(([, c, nums]) => [c, ...(nums.trim() ? nums.trim().split(/\s+/).map((u, k) => (k % 2 ? (HEADLINE.top - u) / H : u / adv)) : [])]); });
+// A number in the headline face. em: the font size in points. Its bottom edge is the baseline, so that it sits on a text's baseline.
+const numeral = (n, em, color, o = {}) => {
+  const s = em / HEADLINE.upm, H = (HEADLINE.top - HEADLINE.bottom) * s, ds = String(n).split("").filter(c => c >= "0" && c <= "9").map(Number), parts = [];
+  let x = 0;
+  ds.forEach((dg, i) => { if (i) x += HEADLINE.kern[String(ds[i - 1]) + dg] || 0; parts.push(Path({ d: GLYPHS[dg], fill: color, width: HEADLINE.adv[dg] * s, height: H, offset: { x: x * s } })); x += HEADLINE.adv[dg]; });
+  return ZStack({ align: "topLeading", width: x * s, height: H, frameAlign: "topLeading", accentable: true, ...o }, parts);
+};
+
 // The site's colors: its paper, ink, dim text and signature red.
 const ground = { light: "#EBE9DC", dark: "#1A1917" }, ink = { light: "#121212", dark: "#EDEBE2" }, gray = { light: "#5A564D", dark: "#B4AFA3" }, red = { light: "#D8232A", dark: "#FF5A4F" };
 const FAINT = { light: "#1212121F", dark: "#EDEBE229" };
@@ -156,7 +185,7 @@ widget = {
     if (!s.year || !s.days) return VStack({ ...root, align: "leading", spacing: 0 }, Icon("ticket", { font: f === "small" ? 34 : 48, style: "duotone", color: ink, fill: red, label: "Cinema" }), Spacer(),
       t("Cinema log", f === "small" ? 17 : 20, "semibold"), second("One moment", 15, { padding: { top: 4 } }));
     const items = s.recent || [], end = endIndex(s.days, s.year, ctx.now), count = s.days.slice(0, end + 1).reduce((a, v) => a + v, 0), over = end >= s.days.length - 1;
-    const big = (font, o = {}) => t(count, font, "bold", { contentTransition: "numericText", accentable: true, ...o });
+    const big = (o = {}) => numeral(count, 44, ink, { label: count + " screenings", ...o });   // 44 pt: digits about 31 pt tall
     // The forecast: the site's year-end figure in its red, with its 70% margin. Before Mar 1 it waits; once the year is over the count is final.
     const fcLabel = over ? "Final count" : "On pace for";
     const fcValue = (font, small = 13) => over ? t("Year done", font, "semibold", { color: red })
@@ -167,20 +196,19 @@ widget = {
       const flip = to => Button({ action: "flip" }, Icon(to ? "list" : "x", { font: 17, color: ink, label: to ? "Latest screenings" : "Back to the count", width: 32, height: 32, frameAlign: "trailing" }));
       if (s.smallList) return latest(items.map(it => page(it, H - 68, ctx)), { ...root, padding: { horizontal: 4, bottom: 4 } }, flip(false));
       return ZStack({ ...root, align: "topTrailing", padding: { horizontal: 4, bottom: 4 } }, VStack({ align: "leading", spacing: 0, padding: { top: 4 }, ...FULL },
-        second("Screenings", 15), big(34), Spacer(), second(fcLabel, 13), fcValue(20)), flip(true));
+        second("Screenings", 15), big(), Spacer(), second(fcLabel, 13), fcValue(20)), flip(true));
     }
     if (f === "medium") {
       // 1 line: the count, then where the site's forecast has the year end. Under it, as many screenings as the lines hold.
-      const pace = over ? [second("screenings in " + s.year, 17, { padding: { leading: 8 } })]
-        : !s.fc || s.fc.wait ? [second("so far, forecast from Mar 1", 17, { padding: { leading: 8 } })]
-        : [second("on pace for", 17, { padding: { leading: 8, trailing: 6 } }), t(Math.max(s.fc.n, count), 17, "bold", { color: red, contentTransition: "numericText" }), s.fc.pm ? second("±" + s.fc.pm, 13, { padding: { leading: 4 } }) : null];
-      const head = HStack({ spacing: 0, align: "baseline", height: 41, label: over ? count + " screenings in " + s.year : !s.fc || s.fc.wait ? count + " screenings so far" : count + " screenings, on pace for " + Math.max(s.fc.n, count) + ", plus or minus " + s.fc.pm }, big(34), pace);
-      const lineH = 20, gap = 4, most = Math.max(1, Math.floor((H - 40 - 41 - 10 + gap) / (lineH + gap)));
+      // The count in the headline face; the rest of the line in 1 style, on the count's baseline.
+      const rest = over ? "screenings in " + s.year : !s.fc || s.fc.wait ? "so far, forecast from Mar 1" : "on pace for " + Math.max(s.fc.n, count) + (s.fc.pm ? " ±" + s.fc.pm : "");
+      const HEAD = 36, head = HStack({ spacing: 10, align: "baseline", height: HEAD, label: count + " " + (rest.startsWith("on") ? "screenings, " + rest.replace("±", "plus or minus ") : rest) }, big(), second(rest, 17));
+      const lineH = 20, gap = 4, most = Math.max(1, Math.floor((H - 40 - HEAD - 10 + gap) / (lineH + gap)));
       return VStack({ ...root, align: "leading", spacing: 10, frameAlign: "topLeading" }, head, paragraph(items, W - 40, most, 15, lineH, lineH, gap));
     }
     // large and extraLarge: the count and the forecast side by side, (extraLarge) the year in days, then the latest screenings.
     const xl = f === "extraLarge", topH = 61;
-    const top = HStack({ align: "bottom", spacing: 16, height: topH }, VStack({ align: "leading", spacing: 2 }, second(s.year + " screenings", 15), big(34)), Spacer(),
+    const top = HStack({ align: "bottom", spacing: 16, height: topH }, VStack({ align: "leading", spacing: 2 }, second(s.year + " screenings", 15), big()), Spacer(),
       VStack({ align: "trailing", spacing: 2 }, second(fcLabel, 15), fcValue(28, 15)));
     let days = 0; for (let i = 0; i <= end; i++) if (s.days[i] > 0) days++;
     const extra = xl ? VStack({ align: "leading", spacing: 6 }, second(days + " of " + (end + 1) + " days at the cinema", 15), yearDots(s.days, s.year, end, { maxWidth: "infinity", height: 40, label: days + " days at the cinema" })) : null;
