@@ -1,0 +1,6 @@
+# Scratch from the widget checker: canned copies of data/, its backups and round counter
+replies.json
+kept/
+.rounds.json
+# The widget builder's generic example file
+start.js

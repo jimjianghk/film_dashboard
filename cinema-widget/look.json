@@ -1,0 +1,59 @@
+{
+  "level": 3,
+  "use": "personal",
+  "core": "screenings this year, gap vs same date last year, running total line, latest screenings with title, venue, date, rating",
+  "asked": "",
+  "theme": true,
+  "build": "news",
+  "things": ["ticket stub", "marquee letter board", "35mm filmstrip with sprocket holes", "projector beam", "rows of cinema seats", "repertory calendar program"],
+  "ideas": [
+    {
+      "name": "Admit one",
+      "body": "a red ticket stub with notched sides and a dashed tear line on warm paper ground; cream ink on the stub",
+      "holds": "the stub prints the year's screening count; its tear-off end holds the gap to last year",
+      "detail": "no barcode, no serial art, no texture",
+      "own": false,
+      "ground": "#F7F3EA, #C81E25, #121212, #5A564D; dark #1B1917",
+      "type": "default",
+      "rows": "rating square in the site's red-to-navy scale, title over date and venue",
+      "fit": 4,
+      "calm": false
+    },
+    {
+      "name": "Year in days",
+      "body": "the site's paper ground with a grid of small red squares, one per day, darker on days with more films",
+      "holds": "each square is a day of the year; filled squares are days at the cinema; the count leads above",
+      "detail": "no month labels, no legend",
+      "own": false,
+      "ground": "#EBE9DC, #D8232A, #121212, #5A564D; dark #191815",
+      "type": "default",
+      "rows": "rating square, title over date and venue",
+      "fit": 4,
+      "calm": false
+    },
+    {
+      "name": "Running total",
+      "body": "a red cumulative line rises across the card, last year's line faint gray beneath it, count beside it",
+      "holds": "line height is screenings so far; the gap between the lines is the lead over last year",
+      "detail": "no axes grid, no forecast band",
+      "own": false,
+      "ground": "#FFFFFF, #D8232A, #121212, #8A867A; dark #141414",
+      "type": "default",
+      "rows": "rating square, title over date and venue",
+      "fit": 5,
+      "calm": false
+    },
+    {
+      "name": "Plain log",
+      "body": "white card, black ink, gray meta text, signature red only on the count",
+      "holds": "big count top left with the gap to last year under it; list of latest screenings",
+      "detail": "no motif, no chart in small",
+      "own": false,
+      "ground": "#FFFFFF, #121212, #5A564D, #D8232A; dark #161616",
+      "type": "default",
+      "rows": "rating square, title, date and venue",
+      "fit": 4,
+      "calm": true
+    }
+  ]
+}

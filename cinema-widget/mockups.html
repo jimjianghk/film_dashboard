@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cinema Log widget: three options</title>
+<style>
+  body { margin: 0; padding: 32px; background: #d9d6cc; font: 15px/1.4 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #121212; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 24px; color: #5a564d; }
+  .grid { display: grid; grid-template-columns: repeat(3, 342px); gap: 40px; }
+  .opt h2 { font-size: 17px; margin: 0 0 2px; }
+  .opt p { margin: 0 0 14px; color: #5a564d; min-height: 42px; }
+  .opt img { display: block; margin-bottom: 18px; border-radius: 22px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #8a867a; margin: 0 0 6px; }
+  .pair { display: flex; gap: 18px; }
+</style>
+</head>
+<body>
+<h1>Cinema Log widget: three options</h1>
+<p class="sub">Same content in each: screenings this year vs. the same date last year, then your latest screenings with rating, date and venue. Rendered from your real data as of Dec 13.</p>
+<div class="grid">
+  <div class="opt">
+    <h2>A · Running total</h2>
+    <p>White card. Your red running-total line over last year's faint line, like the site's cumulative chart.</p>
+    <div class="label">Small · tap the list icon for latest films</div>
+    <div class="pair"><img src="line/small.svg" width="162" height="162"><img src="line/small-later.svg" width="162" height="162"></div>
+    <div class="label">Medium</div><img src="line/medium.svg" width="342" height="162">
+    <div class="label">Large · light and dark</div>
+    <img src="line/large.svg" width="342" height="358">
+    <img src="line/large-dark.svg" width="342" height="358">
+  </div>
+  <div class="opt">
+    <h2>B · Admit one</h2>
+    <p>Warm paper with a red ticket stub. The count is printed on the ticket and the gap to last year is on the tear-off end.</p>
+    <div class="label">Small · tap the list icon for latest films</div>
+    <div class="pair"><img src="ticket/small.svg" width="162" height="162"><img src="ticket/small-later.svg" width="162" height="162"></div>
+    <div class="label">Medium</div><img src="ticket/medium.svg" width="342" height="162">
+    <div class="label">Large · light and dark</div>
+    <img src="ticket/large.svg" width="342" height="358">
+    <img src="ticket/large-dark.svg" width="342" height="358">
+  </div>
+  <div class="opt">
+    <h2>C · Year in days</h2>
+    <p>Your site's paper color with a grid of days, like the screening calendar: a red square for each day at the cinema.</p>
+    <div class="label">Small · tap the list icon for latest films</div>
+    <div class="pair"><img src="days/small.svg" width="162" height="162"><img src="days/small-later.svg" width="162" height="162"></div>
+    <div class="label">Medium</div><img src="days/medium.svg" width="342" height="162">
+    <div class="label">Large · light and dark</div>
+    <img src="days/large.svg" width="342" height="358">
+    <img src="days/large-dark.svg" width="342" height="358">
+  </div>
+</div>
+</body>
+</html>
