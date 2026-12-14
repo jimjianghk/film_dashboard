@@ -93,8 +93,8 @@ const forecast = (now, year, cut, pastPoints) => {
 };
 
 // The rows: the rating in the site's colors, then the title and the date and venue. Each opens the log.
-const badge = (r, size, font) => r ? Text(String(r), { font, weight: "bold", color: BADGE[r][1], background: BADGE[r][0], width: size, height: size, cornerRadius: 6, textAlign: "center", label: "Rated " + r })
-  : Text("–", { font, weight: "bold", color: ink, background: FAINT, width: size, height: size, cornerRadius: 6, textAlign: "center", label: "Not rated" });
+const badge = (r, size, font) => r ? Text(String(r), { font, weight: "bold", color: BADGE[r][1], background: BADGE[r][0], width: size, height: size, cornerRadius: size < 20 ? 4 : 6, textAlign: "center", label: "Rated " + r })
+  : Text("–", { font, weight: "bold", color: ink, background: FAINT, width: size, height: size, cornerRadius: size < 20 ? 4 : 6, textAlign: "center", label: "Not rated" });
 const fits = (s, font, w) => s.length * font * 0.62 <= w;
 // medium: a title that fits 1 line has its date and venue under it; a longer one takes both lines.
 const card = (it, h, w, ctx) => { const full = shortDay(it.d, ctx) + " · " + place(it.v), meta = fits(full, 13, w) ? full : place(it.v), one = fits(it.t, 13, w);
@@ -107,7 +107,7 @@ const NARROW = "ijl.,:;'’!|", SEMI = "frtI-", WIDE = "mwMW@&", CJK = /[⺀-鿿
 const widthOf = (s, font) => { let w = 0; for (const ch of s) w += CJK.test(ch) ? 1 : ch === " " || NARROW.includes(ch) ? 0.28 : SEMI.includes(ch) ? 0.4 : WIDE.includes(ch) ? 0.86 : /[A-Z]/.test(ch) ? 0.68 : /[0-9]/.test(ch) ? 0.62 : 0.56; return w * font * 1.06; };
 const wordsOf = title => title.split(/\s+/).filter(Boolean).flatMap(w => (CJK.test(w) ? [...w].map((ch, i) => ({ s: ch, join: i ? "" : " " })) : [{ s: w, join: " " }]));
 const flow = (items, width, most, font, bs) => {
-  const lines = [[]], GAP = 14, AFTER = 6;
+  const lines = [[]], GAP = Math.round(font * 0.9), AFTER = Math.round(font * 0.4);   // between screenings, and after a badge
   let x = 0;
   for (const it of items) {
     const keep = lines.map(l => l.map(p => ({ ...p }))), keepX = x, words = wordsOf(it.t);
@@ -125,6 +125,8 @@ const flow = (items, width, most, font, bs) => {
   }
   return lines.filter(l => l.length);
 };
+// The paragraph at its size: 13 pt titles (the least the widget allows) beside 17 pt badges, 4 lines of 302 pt.
+const PARA = { font: 13, badge: 17, lineH: 17, gap: 3, lines: 4, width: 302 };
 const paragraph = (items, width, most, font, bs, lineH, gap) => Link(LOG, VStack({ align: "leading", spacing: gap, maxWidth: "infinity", frameAlign: "topLeading", label: "Latest screenings" },
   flow(items, width, most, font, bs).map(line => HStack({ spacing: 0, height: lineH, maxWidth: "infinity", frameAlign: "leading" },
     line.map(p => (p.s == null ? HStack({ padding: { leading: p.lead } }, badge(p.r, bs, 13)) : t(p.s, font, "medium", { padding: { leading: p.lead } })))))));
@@ -171,9 +173,9 @@ widget = {
     ctx.state.fc = cut < dayAt(year, 3, 1) ? { wait: true } : end >= days.length - 1 ? null : forecast(now, year, cut, past.lists);
     ctx.state.year = year;
     ctx.state.days = days;
-    // The latest screenings that the medium paragraph holds (3 lines of 302 pt): every size shows these.
+    // The latest screenings that the medium paragraph holds: every size shows these.
     const latestFilms = films.slice(-20).reverse().map(f => ({ d: f.date, t: String(f.title).split(" || ")[0], v: String(f.venue || ""), r: f.rating >= 1 && f.rating <= 10 ? Math.round(f.rating) : null }));
-    ctx.state.recent = latestFilms.slice(0, Math.max(1, flow(latestFilms, 302, 3, 15, 20).flat().filter(p => p.s == null).length));
+    ctx.state.recent = latestFilms.slice(0, Math.max(1, flow(latestFilms, PARA.width, PARA.lines, PARA.font, PARA.badge).flat().filter(p => p.s == null).length));
   },
   actions: {
     async refresh(ctx) { await widget.load(ctx); },
@@ -203,8 +205,8 @@ widget = {
       // The count in the headline face; the rest of the line in 1 style, on the count's baseline.
       const rest = over ? "screenings in " + s.year : !s.fc || s.fc.wait ? "so far, forecast from Mar 1" : "on pace for " + Math.max(s.fc.n, count) + (s.fc.pm ? " ±" + s.fc.pm : "");
       const HEAD = 36, head = HStack({ spacing: 10, align: "baseline", height: HEAD, label: count + " " + (rest.startsWith("on") ? "screenings, " + rest.replace("±", "plus or minus ") : rest) }, big(), second(rest, 17));
-      const lineH = 20, gap = 4, most = Math.max(1, Math.floor((H - 40 - HEAD - 10 + gap) / (lineH + gap)));
-      return VStack({ ...root, align: "leading", spacing: 10, frameAlign: "topLeading" }, head, paragraph(items, W - 40, most, 15, lineH, lineH, gap));
+      const { font, badge: bs, lineH, gap } = PARA, most = Math.min(PARA.lines, Math.max(1, Math.floor((H - 40 - HEAD - 8 + gap) / (lineH + gap))));
+      return VStack({ ...root, align: "leading", spacing: 8, frameAlign: "topLeading" }, head, paragraph(items, W - 40, most, font, bs, lineH, gap));
     }
     // large and extraLarge: the count and the forecast side by side, (extraLarge) the year in days, then the latest screenings.
     const xl = f === "extraLarge", topH = 61;
