@@ -1,1 +1,28 @@
-{"skill": "73843462.ca99cd26", "harness": "1.1", "name": "Cinema Log", "prompt": "A medium widget for my film dashboard at jimsfilms.nyc with the current screening count, the projected count by year end, and however many latest screenings will fit. Use the website's color scheme. First row: the count in red in the site's headline font, then 'on pace for' and the forecast with its ± margin, right aligned, in the headline font at a lower weight. Below: the screenings as one single paragraph, titles one following another and wrapping, with only rating and title, as small as allowed. No headers, page toggles or refresh button", "look": {"level": 3, "style": "Plain log", "idea": "How many films so far, where the year ends", "hero": "the year's screening count in red in the site's headline face, the forecast flush right", "archetype": "number", "palette": "the site's paper, ink, dim gray and signature red, its rating colors", "type": "default"}, "hosts": ["jimsfilms.nyc"], "location": false, "settings": [], "connector": null, "updates": [{"kind": "poll", "origin": "inferred", "minutes": 60}]}
+{
+ "skill": "55f45c6a.90a407d9",
+ "harness": "1.1",
+ "name": "Cinema Log",
+ "prompt": "A medium widget for my film dashboard at jimsfilms.nyc with the current screening count, the projected count by year end, and however many latest screenings will fit. Use the website's color scheme. First row: the count in red in the site's headline font, then 'on pace for' and the forecast with its ± margin, right aligned, in the headline font at a lower weight. Below: the screenings as one single paragraph, titles one following another and wrapping, with only rating and title, as small as allowed. No headers, page toggles or refresh button. Tapping it opens the top of the page, not the table",
+ "look": {
+  "level": 3,
+  "style": "Plain log",
+  "idea": "How many films so far, where the year ends",
+  "hero": "the year's screening count in red in the site's headline face, the forecast flush right",
+  "archetype": "number",
+  "palette": "the site's paper, ink, dim gray and signature red, its rating colors",
+  "type": "default"
+ },
+ "hosts": [
+  "jimsfilms.nyc"
+ ],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 60
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 // Cinema log: the year's screenings so far, the site's year-end forecast, and the latest screenings, from jimsfilms.nyc.
-const SITE = "https://jimsfilms.nyc/", LOG = SITE + "#sec-log", NY = "America/New_York";
+const SITE = "https://jimsfilms.nyc/", TOP = SITE, NY = "America/New_York";   // a tap opens the dashboard at its top
 const SHORT = { METRO: "Metrograph", MOMA: "MoMA", FLC: "Lincoln Ctr", AMC68: "AMC Lincoln", IFC: "IFC Center", AMC42: "AMC Empire", PARIS: "The Paris", FORUM: "Film Forum", BAM: "BAM", MOMI: "MoMI",
   QUAD: "Quad Cinema", JAPSO: "Japan Soc.", ROXY: "Roxy Cinema", ANTHO: "Anthology", SVA: "SVA Theatre", CVILL: "Cinema Vlg", AMC31: "Kips Bay", REG13: "Regal Union", ANGEL: "Angelika",
   NITEP: "Nitehawk PP", NITEW: "Nitehawk WB", MET: "The Met", AMC34: "AMC 34th St", VEAST: "Village E.", LOOK: "Look W57", AMC84: "AMC 84th St", AMC11: "AMC Village", WHITBY: "Whitby",
@@ -101,13 +101,13 @@ const forecast = (now, year, cut, pastPoints) => {
   return { n: Math.round(est), pm: Math.round(half) };
 };
 
-// The rows: the rating in the site's colors, then the title and the date and venue. Each opens the log.
+// The rows: the rating in the site's colors, then the title and the date and venue. Each opens the dashboard at its top.
 const badge = (r, size, font) => r ? Text(String(r), { font, weight: "bold", color: BADGE[r][1], background: BADGE[r][0], width: size, height: size, cornerRadius: size < 20 ? 4 : 6, textAlign: "center", label: "Rated " + r })
   : Text("–", { font, weight: "bold", color: ink, background: FAINT, width: size, height: size, cornerRadius: size < 20 ? 4 : 6, textAlign: "center", label: "Not rated" });
 const fits = (s, font, w) => s.length * font * 0.62 <= w;
 // medium: a title that fits 1 line has its date and venue under it; a longer one takes both lines.
 const card = (it, h, w, ctx) => { const full = shortDay(it.d, ctx) + " · " + place(it.v), meta = fits(full, 13, w) ? full : place(it.v), one = fits(it.t, 13, w);
-  return Link(LOG, HStack({ spacing: 10, height: h, maxWidth: "infinity" }, badge(it.r, 24, 13),
+  return Link(TOP, HStack({ spacing: 10, height: h, maxWidth: "infinity" }, badge(it.r, 24, 13),
     VStack({ align: "leading", spacing: 2, maxWidth: "infinity" }, t(it.t, 13, "semibold", { lineLimit: one ? 1 : 2, ...LEFT }), one ? second(meta, 13, LEFT) : null))); };
 // medium: the latest screenings as 1 paragraph, each its rating then its title, titles wrapping from line to line.
 // A widget lays out no such run of text and badges, so the lines are set here: each word is measured by the shapes of its
@@ -136,13 +136,13 @@ const flow = (items, width, most, font, bs) => {
 };
 // The paragraph at its size: 13 pt titles (the least the widget allows) beside 17 pt badges, 4 lines of 302 pt.
 const PARA = { font: 13, badge: 17, lineH: 17, gap: 3, lines: 4, width: 302 };
-const paragraph = (items, width, most, font, bs, lineH, gap) => Link(LOG, VStack({ align: "leading", spacing: gap, maxWidth: "infinity", frameAlign: "topLeading", label: "Latest screenings" },
+const paragraph = (items, width, most, font, bs, lineH, gap) => VStack({ align: "leading", spacing: gap, maxWidth: "infinity", frameAlign: "topLeading", label: "Latest screenings" },
   flow(items, width, most, font, bs).map(line => HStack({ spacing: 0, height: lineH, maxWidth: "infinity", frameAlign: "leading" },
-    line.map(p => (p.s == null ? HStack({ padding: { leading: p.lead } }, badge(p.r, bs, 13)) : t(p.s, font, "medium", { padding: { leading: p.lead } })))))));
+    line.map(p => (p.s == null ? HStack({ padding: { leading: p.lead } }, badge(p.r, bs, 13)) : t(p.s, font, "medium", { padding: { leading: p.lead } }))))));
 // small: 1 screening a page. large: a line of the log, as the site's table.
-const page = (it, h, ctx) => Link(LOG, VStack({ align: "leading", spacing: 4, height: h, maxWidth: "infinity" }, t(it.t, 13, "semibold", { lineLimit: 3, ...LEFT }), Spacer({ minLength: 0 }),
+const page = (it, h, ctx) => Link(TOP,VStack({ align: "leading", spacing: 4, height: h, maxWidth: "infinity" }, t(it.t, 13, "semibold", { lineLimit: 3, ...LEFT }), Spacer({ minLength: 0 }),
   HStack({ spacing: 8 }, badge(it.r, 28, 15), VStack({ align: "leading", spacing: 0 }, second(shortDay(it.d, ctx), 13), second(place(it.v), 13)))));
-const row = (it, h, ctx) => Link(LOG, HStack({ spacing: 12, height: h, maxWidth: "infinity" }, badge(it.r, 28, 15), t(it.t, 13, "semibold", { lineLimit: 2, ...LEFT }),
+const row = (it, h, ctx) => Link(TOP,HStack({ spacing: 12, height: h, maxWidth: "infinity" }, badge(it.r, 28, 15), t(it.t, 13, "semibold", { lineLimit: 2, ...LEFT }),
   VStack({ align: "trailing", spacing: 0, width: 88 }, second(shortDay(it.d, ctx), 13), second(place(it.v), 13))));
 const latest = (rows, o = {}, corner = Button({ action: "refresh" }, Icon("arrow-clockwise", { label: "Refresh", font: 17, color: gray, width: 32, height: 32, frameAlign: "trailing" }))) =>
   ZStack({ align: "topTrailing", ...o }, List({ id: "latest", spacing: 0 }, Header({ height: 32, padding: { trailing: 32 } }, t("Latest", 17, "semibold", { minScale: 0.7, ...LEFT })), rows), corner);
@@ -218,7 +218,9 @@ widget = {
       const head = HStack({ spacing: 0, align: "top", height: HEAD, maxWidth: "infinity" }, setRuns([lead], { accentable: true, label: count + " screenings" }, box), Spacer({ minLength: 8 }),
         setRuns([sub], { label: rest.replace("±", ", plus or minus ") }, box));
       const { font, badge: bs, lineH, gap } = PARA, most = Math.min(PARA.lines, Math.max(1, Math.floor((H - 40 - HEAD - 8 + gap) / (lineH + gap))));
-      return VStack({ ...root, align: "leading", spacing: 8, frameAlign: "topLeading" }, head, paragraph(items, W - 40, most, font, bs, lineH, gap));
+      // All of the widget is 1 link: a tap anywhere opens the dashboard at its top.
+      return VStack({ ...root, align: "leading", spacing: 0, frameAlign: "topLeading" }, Link(TOP, VStack({ align: "leading", spacing: 8, maxWidth: "infinity", frameAlign: "topLeading" },
+        head, paragraph(items, W - 40, most, font, bs, lineH, gap))));
     }
     // large and extraLarge: the count and the forecast side by side, (extraLarge) the year in days, then the latest screenings.
     const xl = f === "extraLarge", topH = 61;
