@@ -4954,7 +4954,9 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   };
-  const textOn = hex => (luminance(hex) > 0.2 ? DARK : '#ffffff');
+  // The cut-off puts white on 16mm's warm grey (0.21), as The Economist does,
+  // and keeps 70mm's light blue (0.26) dark.
+  const textOn = hex => (luminance(hex) > 0.235 ? DARK : '#ffffff');
   const G = 1, GG = 1;
   const sum = arr => arr.reduce((a, c) => a + c.value, 0);
   const both = (s, k) => (s[k] || 0) + (s[k + '|3D'] || 0);
