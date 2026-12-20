@@ -634,8 +634,9 @@ h1 {
   visibility: hidden;
   pointer-events: none;
 }
-/* "nil" in place of a bar with nothing to count, on a toggle once the bar
-   that was there has closed. */
+/* "nil" in place of a bar with nothing to count, under the bar while one is
+   closing, whose own copy of the word is cut off where the bar ends. */
+.bar-nil-on-bar { position: absolute; inset: 0; overflow: hidden; }
 .bar-nil {
   position: absolute;
   left: 0;
@@ -645,8 +646,6 @@ h1 {
   overflow: visible;
   pointer-events: none;
 }
-.bar-nil.is-following { animation: bar-nil-in 0.2s 0.5s backwards; }
-@keyframes bar-nil-in { from { opacity: 0; } }
 
 /* RUNTIME HISTOGRAM — where the bars need more room than there is they
    scroll under the count axis, which holds its place at the right edge. */
@@ -4755,15 +4754,27 @@ const BAR_LABEL_GAP = 5;
 const BAR_LABEL_FONT = `font-family="'Dashboard Sans',sans-serif" font-size="1rem" font-weight="500"`;
 const BAR_HOVER = `<svg class="bar-hover" aria-hidden="true"><text ${BAR_LABEL_FONT} fill="var(--bg)" stroke="var(--bg)" stroke-width="4" stroke-linejoin="round"></text><text ${BAR_LABEL_FONT}></text></svg>`;
 // Where there is no bar, "nil" stands in its place as The Economist has it,
-// in the form of the other counts but always up.
+// in the form of the other counts but always up. It needs no halo, as no
+// gridline comes this near the axis. On a toggle it comes up over the bar that
+// was there. What of it is on the bar has the color of a count inside one, and
+// what is past the bar's end turns from that to its own color as the end
+// passes over the word, so that the two finish together: the animation has
+// the time and easing of .bar-fill's transition.
 function setNil(row, count, moves) {
-  const track = row.querySelector('.bar-track'), was = track.querySelector('.bar-nil');
-  if (count) { was?.remove(); return; }
-  if (was) return;
-  const fill = row.dataset.labelFill || getComputedStyle(row.querySelector('.bar-fill')).backgroundColor;
-  const text = look => `<text x="${BAR_LABEL_GAP}" y="0.35em" ${BAR_LABEL_FONT} ${look}>nil</text>`;
-  track.insertAdjacentHTML('beforeend', `<svg class="bar-nil${moves ? ' is-following' : ''}" aria-hidden="true">${
-    text('fill="var(--bg)" stroke="var(--bg)" stroke-width="4" stroke-linejoin="round"')}${text(`fill="${fill}"`)}</svg>`);
+  const track = row.querySelector('.bar-track'), bar = row.querySelector('.bar-fill');
+  if (count) { track.querySelectorAll('.bar-nil, .bar-nil-on-bar').forEach(el => el.remove()); return; }
+  if (track.querySelector('.bar-nil')) return;
+  const style = getComputedStyle(bar);
+  const nil = fill => `<svg class="bar-nil" aria-hidden="true"><text x="${BAR_LABEL_GAP}" y="0.35em" ${BAR_LABEL_FONT} fill="${fill}">nil</text></svg>`;
+  track.insertAdjacentHTML('afterbegin', nil(row.dataset.labelFill || style.backgroundColor));
+  if (!moves) return;
+  bar.insertAdjacentHTML('beforeend', `<div class="bar-nil-on-bar">${nil(style.color)}</div>`);
+  const past = track.querySelector(':scope > .bar-nil text'), onBar = bar.querySelector('.bar-nil-on-bar');
+  const reach = 2 * BAR_LABEL_GAP + measureLabel('nil', rootFontPx(), 500);
+  const covered = Math.max(0, 1 - reach / bar.getBoundingClientRect().width); // how far the bar closes before its end nears the word
+  [past, onBar].forEach(el => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' }));
+  past.animate([{ fill: style.color }, { fill: style.color, offset: covered }, { fill: getComputedStyle(past).fill }],
+    { duration: 800, easing: 'cubic-bezier(0.22,1,0.36,1)' }).finished.then(() => onBar.remove());
 }
 function setBarLabel(container, label) {
   const svg = container.querySelector(':scope > .bar-hover');
