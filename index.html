@@ -634,6 +634,19 @@ h1 {
   visibility: hidden;
   pointer-events: none;
 }
+/* "nil" in place of a bar with nothing to count, on a toggle once the bar
+   that was there has closed. */
+.bar-nil {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.bar-nil.is-following { animation: bar-nil-in 0.2s 0.5s backwards; }
+@keyframes bar-nil-in { from { opacity: 0; } }
 
 /* RUNTIME HISTOGRAM — where the bars need more room than there is they
    scroll under the count axis, which holds its place at the right edge. */
@@ -4741,6 +4754,17 @@ function setGridlines(layer, axis, side, span) {
 const BAR_LABEL_GAP = 5;
 const BAR_LABEL_FONT = `font-family="'Dashboard Sans',sans-serif" font-size="1rem" font-weight="500"`;
 const BAR_HOVER = `<svg class="bar-hover" aria-hidden="true"><text ${BAR_LABEL_FONT} fill="var(--bg)" stroke="var(--bg)" stroke-width="4" stroke-linejoin="round"></text><text ${BAR_LABEL_FONT}></text></svg>`;
+// Where there is no bar, "nil" stands in its place as The Economist has it,
+// in the form of the other counts but always up.
+function setNil(row, count, moves) {
+  const track = row.querySelector('.bar-track'), was = track.querySelector('.bar-nil');
+  if (count) { was?.remove(); return; }
+  if (was) return;
+  const fill = row.dataset.labelFill || getComputedStyle(row.querySelector('.bar-fill')).backgroundColor;
+  const text = look => `<text x="${BAR_LABEL_GAP}" y="0.35em" ${BAR_LABEL_FONT} ${look}>nil</text>`;
+  track.insertAdjacentHTML('beforeend', `<svg class="bar-nil${moves ? ' is-following' : ''}" aria-hidden="true">${
+    text('fill="var(--bg)" stroke="var(--bg)" stroke-width="4" stroke-linejoin="round"')}${text(`fill="${fill}"`)}</svg>`);
+}
 function setBarLabel(container, label) {
   const svg = container.querySelector(':scope > .bar-hover');
   if (!svg) return;
@@ -4911,7 +4935,8 @@ function layoutBarChart(container, moves) {
     rows[i].forEach(row => {
       const count = counts[row.dataset.key] || 0;
       row.dataset.count = count;
-      row.querySelector('.bar-track').setAttribute('aria-label', count);
+      row.querySelector('.bar-track').setAttribute('aria-label', count || 'nil');
+      setNil(row, count, moves);
       row.querySelector('.bar-fill').style.width = count / axis.max * 100 + '%';
     });
   });
