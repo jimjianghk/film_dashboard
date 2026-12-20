@@ -498,10 +498,13 @@ h1 {
 }
 
 /* BAR CHARTS */
+/* A row is a line of its label, 24px, with the bar in the middle. A decade
+   chart much longer than the rating chart beside it sets the three sizes
+   itself (fitDecadeRows). */
 .bar-row {
   display: flex;
   align-items: center;
-  margin-bottom: 6px;
+  margin-bottom: var(--bar-row-gap, 6px);
   cursor: default;
   position: relative;
 }
@@ -520,7 +523,7 @@ h1 {
 #decade-chart .bar-row::before,
 #venue-chart .bar-row::before { left: calc(var(--bar-axis-left, 60px) - var(--bar-axis-width, 1.5px)); }
 .hist-bar { transition: height 0.8s cubic-bezier(0.22,1,0.36,1); cursor: default; }
-/* A label's box runs to the axis and halfway into the 6px between rows, so
+/* A label's box runs to the axis and halfway into the gap between rows, so
    that a venue's full name comes up wherever its count does. */
 .bar-label {
   font-family: 'Dashboard Sans', sans-serif;
@@ -528,8 +531,9 @@ h1 {
   font-weight: 400;
   color: var(--text);
   text-align: left;
-  margin: -3px 0;
-  padding: 3px 12px 3px 0;
+  line-height: var(--bar-row-height, inherit);
+  margin: calc(var(--bar-row-gap, 6px) / -2) 0;
+  padding: calc(var(--bar-row-gap, 6px) / 2) 12px calc(var(--bar-row-gap, 6px) / 2) 0;
   flex-shrink: 0;
   position: relative;
 }
@@ -561,7 +565,7 @@ h1 {
 .is-split .venue-col + .venue-col .venue-tip { left: auto; right: var(--bar-axis-width, 1.5px); }
 .bar-track {
   flex: 1;
-  height: 22px;
+  height: var(--bar-height, 22px);
   background: transparent;
   border-radius: 0;
   overflow: hidden;
@@ -609,7 +613,7 @@ h1 {
   left: var(--bar-axis-left, 60px);
   right: var(--bar-inset, 0px);
   top: 1rem;
-  bottom: 4px;
+  bottom: calc(var(--bar-row-gap, 6px) - 2px);
 }
 .is-still .bar-fill,
 .is-still .grid-line { transition: none; }
@@ -4789,13 +4793,13 @@ function initBarChart(container, ...columns) {
   const cols = columns.filter((rows, i) => rows || i === 0).map(rows => `<div class="bar-grid"></div>${rows}`);
   container.innerHTML = (columns.length > 1 ? cols.map(col => `<div class="venue-col">${col}</div>`).join('') : cols[0]) + BAR_HOVER;
   watchBars(container, (clientX, clientY) => {
-    // Rows answer halfway into the 6px between them. On a label, whose box
+    // Rows answer halfway into the gap between them. On a label, whose box
     // takes that in, the label under the pointer gives the row.
     const label = document.elementFromPoint(clientX, clientY)?.closest('.bar-label');
     const row = [...container.querySelectorAll('.bar-row')].find(el => {
       if (label) return el.contains(label);
-      const r = el.getBoundingClientRect();
-      return clientY >= r.top - 3 && clientY < r.bottom + 3 && clientX >= r.left && clientX <= r.right;
+      const r = el.getBoundingClientRect(), reach = parseFloat(getComputedStyle(el).marginBottom) / 2;
+      return clientY >= r.top - reach && clientY < r.bottom + reach && clientX >= r.left && clientX <= r.right;
     });
     if (!row || !Number(row.dataset.count)) return null;
     const box = container.getBoundingClientRect(), r = row.getBoundingClientRect();
@@ -4835,10 +4839,25 @@ function updateBarChart(container, counts, maxCount, stepCount) {
 // The gap between the venue chart's two columns, in pixels, and the distance
 // from the first's top gridline to the second's axis, in steps.
 const VENUE_MIN_GAP = 32, VENUE_MIN_GAP_STEPS = 2;
+// Beside the rating chart, a decade chart with at least two rows more closes
+// up, bars and gaps alike, as The Economist's longer lists do: to about one
+// row taller than the rating chart, the most it is at full size, though
+// never to rows tighter than the magazine's, some 1.45 label heights apart.
+const BAR_PITCH = 30, BAR_HEIGHT = 22, BAR_MIN_PITCH = 23; // px from one bar to the next, and of a bar
+function fitDecadeRows(container) {
+  const rows = container.querySelectorAll('.bar-row').length;
+  const ratingRows = document.querySelectorAll('#rating-chart .bar-row').length;
+  const closesUp = rows >= ratingRows + 2 && chartsPaired();
+  const pitch = Math.max(BAR_MIN_PITCH, Math.floor(BAR_PITCH * (ratingRows + 1) / rows));
+  const bar = Math.round(BAR_HEIGHT * pitch / BAR_PITCH);
+  Object.entries({ '--bar-height': bar, '--bar-row-height': bar + 2, '--bar-row-gap': pitch - bar - 2 }).forEach(([name, px]) =>
+    closesUp ? container.style.setProperty(name, `${px}px`) : container.style.removeProperty(name));
+}
 // Draws the chart to fit the container, moving to the new state on a toggle
 // and otherwise going straight to it.
 function layoutBarChart(container, moves) {
   if (!container.clientWidth) return; // not showing: the venue chart in map view
+  if (container.id === 'decade-chart') fitDecadeRows(container);
   const { _counts: counts, _maxCount: maxCount, _stepCount: stepCount } = container;
   container.classList.toggle('is-still', !moves);
   setBarLabel(container, null);
