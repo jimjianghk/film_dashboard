@@ -81,7 +81,7 @@ Every named festival or series in a sortable table with five columns: series nam
 
 Sortable, filterable table of every screening. Nine columns: date, title, year, runtime, rating, format, price, venue, and series. Features:
 
-- Click any header to sort (ascending/descending). Null ratings always sort to the bottom. Shorts programs sort by their oldest listed year when sorting oldest-first and by their newest when sorting newest-first. Sorting by title or series ignores a leading English, French, Italian, or Spanish article (the, a, an, le, la, les, l', un, el, los), so *The Godfather* files under G and *L'avventura* under A; the series filter menu orders its options the same way.
+- Click any header to sort (ascending/descending). Null ratings always sort to the bottom. Shorts programs sort by their oldest listed year when sorting oldest-first and by their newest when sorting newest-first. Sorting by title or series ignores a leading English, French, Italian, or Spanish article (the, a, an, le, la, les, l', un, il, el, los), so *The Godfather* files under G and *L'avventura* under A; the series filter menu orders its options the same way.
 - A shorts program's Year cell lists each production year on its own line.
 - A "Rewatches only" switch in the Title header filters the table to rewatches.
 - Chinese-language films are logged bilingually, with an English title in gray after the original title in Chinese, an en space apart, wrapping as if the pair were one title; sorting by title places these rows by their English titles.
