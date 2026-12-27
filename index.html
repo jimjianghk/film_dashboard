@@ -2650,12 +2650,15 @@ const venueFullNames = {
   ALAMOM:'Alamo Drafthouse Lower Manhattan', SYMPH:'Symphony Space',
   LENFE:'Lenfest Center for the Arts', TC:'Teachers College', LAND:'Landmark at 57 West',
   SKIR:'NYU Skirball Center', REGKA:'Regal UA Kaufman Astoria',
+  POLIS:'Cinépolis Chelsea', C123:'Cinema 123', ALAMOB:'Alamo Drafthouse Downtown Brooklyn',
+  MILLER:'Miller Theatre at Columbia University', AMC19:'AMC 19th St. East',
+  AMC87:'AMC Orpheum', DGA:'DGA Theater',
   OTHER:'Non-NYC or non-standard venues'
 };
 // Venues whose names take "the" in running text ("at the Museum of Modern Art").
-const VENUES_WITH_THE = new Set(['MOMA', 'PARIS', 'BAM', 'MOMI', 'SVA', 'MET', 'WHITBY', 'BEACON', 'LENFE', 'SKIR']);
+const VENUES_WITH_THE = new Set(['MOMA', 'PARIS', 'BAM', 'MOMI', 'SVA', 'MET', 'WHITBY', 'BEACON', 'LENFE', 'SKIR', 'DGA']);
 
-const DASHBOARD_START_YEAR = 2020;
+const DASHBOARD_START_YEAR = 2019;
 let DATA_FILES_BY_YEAR = {};
 let DEFAULT_DASHBOARD_YEAR = null;
 const getCurrentYearInNewYork = () => Number(new Intl.DateTimeFormat('en-US', {
@@ -3263,7 +3266,7 @@ const isOnOrBeforeYearPoint = (dateStr, cutoffDateStr) => normalizeYearPoint(dat
 const CUM_COVID_YEARS = ['2020', '2021'];
 // Past years' film lists for forecasting a year: every archive year before
 // it but the covid-distorted ones, reusing lists already loaded, plus
-// 2017-2019's daily counts expanded into bare {date} stubs. A missing file
+// 2017 and 2018's daily counts expanded into bare {date} stubs. A missing file
 // drops out; a missing history file leaves the archive years alone.
 function loadForecastPastYears(year, knownFilmsByYear = {}) {
   const archiveFetches = Object.keys(DATA_FILES_BY_YEAR)
@@ -3660,27 +3663,30 @@ const previousYear = previousYearData?.films?.[0]?.date.slice(0,4) || previousDa
 // Membership fees split two ways for the same-date comparison. An annual
 // membership payment carries its payment date and counts in full once the
 // comparison date reaches that date, and not at all before. The undated
-// remainder (the AMC subscription, billed monthly across the year) prorates
-// by elapsed days instead, over just the subscription's months when the
-// year file bounds them: 2020's three monthly fees cover January through
-// March, until the theater closures, and 2021's ten cover March through
-// December.
+// remainder (subscriptions billed monthly) prorates by elapsed days instead,
+// over just the subscription's months when the year file bounds them: 2020's
+// three monthly AMC fees cover January through March, until the theater
+// closures, and 2021's ten cover March through December. 2019 had two
+// subscriptions, so its file lists each: AMC's ran all year, and MoviePass
+// ended on August 31.
 const previousYearMembershipFees = previousYearData?.membershipFees || 0;
 const previousMembershipPayments = previousYearData?.membershipPayments || [];
 const previousUndatedFees = previousYearMembershipFees - previousMembershipPayments.reduce((s, p) => s + p.amount, 0);
+const previousSubscriptions = previousYearData?.subscriptions || [{
+  amount: previousUndatedFees,
+  start: previousYearData?.subscriptionStart,
+  end: previousYearData?.subscriptionEnd
+}];
 const previousPaymentsByCutoff = previousMembershipPayments
   .filter(p => isOnOrBeforeYearPoint(p.date, endDate))
   .reduce((s, p) => s + p.amount, 0);
-const previousYearDays = previousYear ? countDaysThroughYearPoint(previousYear, `${previousYear}-12-31`) : 0;
-const previousDaysBeforeSubscription = previousYear && previousYearData?.subscriptionStart
-  ? countDaysThroughYearPoint(previousYear, previousYearData.subscriptionStart) - 1
-  : 0;
-const previousDaysThroughSubscription = previousYear && previousYearData?.subscriptionEnd
-  ? countDaysThroughYearPoint(previousYear, previousYearData.subscriptionEnd)
-  : previousYearDays;
-const previousSubscriptionDays = previousDaysThroughSubscription - previousDaysBeforeSubscription;
-const previousMembershipFeesAtCutoff = previousPaymentsByCutoff + (previousSubscriptionDays > 0
-  ? previousUndatedFees * (Math.max(0, Math.min(countDaysThroughYearPoint(previousYear, endDate), previousDaysThroughSubscription) - previousDaysBeforeSubscription) / previousSubscriptionDays)
+const previousMembershipFeesAtCutoff = previousPaymentsByCutoff + (previousYear
+  ? previousSubscriptions.reduce((s, { amount, start, end }) => {
+    const daysBefore = start ? countDaysThroughYearPoint(previousYear, start) - 1 : 0;
+    const daysThrough = countDaysThroughYearPoint(previousYear, end || `${previousYear}-12-31`);
+    const daysBilled = Math.min(countDaysThroughYearPoint(previousYear, endDate), daysThrough) - daysBefore;
+    return s + amount * Math.max(0, daysBilled) / (daysThrough - daysBefore);
+  }, 0)
   : 0);
 const previousStats = dashYear !== earliestDashboardYear && previousFilmsAtCutoff.length
   ? getHeroStats(previousFilmsAtCutoff, previousMembershipFeesAtCutoff)
@@ -3709,8 +3715,8 @@ const daysAtCinema = currentStats.daysAtCinema;
 // of each id takes the next free symbol, so allocation follows first
 // appearance on the page: the script builds sections in DOM order (stat
 // cards, the cumulative chart's forecast switch when it is showing, format
-// chart, rating chart's repertory toggle, decade chart, log table). Repeat claims keep their symbol; a claim
-// with new text (the dedup toggle flips the Various note between singular
+// chart's 3D key and DCP label, rating chart's repertory toggle, decade chart,
+// log table). Repeat claims keep their symbol; a claim with new text (the dedup toggle flips the Various note between singular
 // and plural) rewrites the note in place.
 const FOOTNOTE_SYMBOLS = ['*', '†', '‡', '§', '**', '††', '‡‡', '§§'];
 const footnotes = [];
@@ -4648,7 +4654,7 @@ function animateCumForecast() {
 // archive years exist to forecast from, and only once the data day reaches
 // March 1: in January and February the volatile early fractions leave the
 // blend leaning almost entirely on the base rate, a forecast that barely
-// consults the year's own screenings. The pool also folds in 2017-2019,
+// consults the year's own screenings. The pool also folds in 2017 and 2018,
 // which survive only as daily cumulative counts (data/history-counts.json)
 // expanded at load into bare {date} stubs that flow through the same
 // fraction, total, and month-share sums as the archives; 2020 and 2021
@@ -5016,13 +5022,22 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
   const G = 1, GG = 1;
   const sum = arr => arr.reduce((a, c) => a + c.value, 0);
   const both = (s, k) => (s[k] || 0) + (s[k + '|3D'] || 0);
+  // 3D HFR counts as 3D in its format's tile. The key and the tooltip of a tile
+  // that includes one carry a footnote mark; the key comes first on the page,
+  // so it claims its symbol before the DCP label does.
+  const isHfr = f => /\b3D HFR\b/i.test(f.format || '');
+  const hfrBases = new Set(FILMS.filter(isHfr).map(f => {
+    const { base, premium } = parseFormat(f.format);
+    return `${base}|${premium || STANDARD_FORMAT_KEY}`;
+  }));
+  const hfrMark = hfrBases.size ? footnoteMark('hfr', '3D includes 3D HFR') : '';
   const groups = bases.map(b => {
     const s = formatBreakdown[b].segs, pal = PALETTE[b];
     const premiums = PREMIUM_TIE_ORDER.map(p => ({
       label: p === 'IMAX' && b === '70mm' ? 'IMAX 70mm' : PREMIUM_LABEL[p],
-      value: both(s, p), threeD: s[p + '|3D'] || 0, fill: pal.premium, text: textOn(pal.premium),
+      value: both(s, p), threeD: s[p + '|3D'] || 0, hfr: hfrBases.has(`${b}|${p}`), fill: pal.premium, text: textOn(pal.premium),
     }));
-    const std = { label: 'Standard', value: both(s, STANDARD_FORMAT_KEY), threeD: s[STANDARD_FORMAT_KEY + '|3D'] || 0, fill: pal.fill, text: textOn(pal.fill), standard: true };
+    const std = { label: 'Standard', value: both(s, STANDARD_FORMAT_KEY), threeD: s[STANDARD_FORMAT_KEY + '|3D'] || 0, hfr: hfrBases.has(`${b}|${STANDARD_FORMAT_KEY}`), fill: pal.fill, text: textOn(pal.fill), standard: true };
     const extras = premiums.filter(i => i.value > 0).sort((x, y) => y.value - x.value);
     const items = std.value > 0 ? [std, ...extras] : extras;
     // A 70mm group that is all IMAX says so: with no Standard beside it, nothing else would name it.
@@ -5067,7 +5082,7 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
   }
 
   // A 3D tooltip names the format in full: "Standard DCP 3D", "AMC Prime 3D", "IMAX 70mm 3D".
-  const tipFor = (g, item) => ({ name: `${item.standard ? `Standard ${g.key}` : item.label} 3D`, count: item.threeD });
+  const tipFor = (g, item) => ({ name: `${item.standard ? `Standard ${g.key}` : item.label} 3D${item.hfr ? hfrMark : ''}`, count: item.threeD });
   const tipAttrs = s => (s.tip ? ` class="tm-3d" pointer-events="all" data-tip="${esc(s.tip.name)}" data-count="${s.tip.count}"` : '');
 
   // Tiles whose inside label a pointer line would run through; their labels go outside instead.
@@ -5320,7 +5335,7 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     let key = row.querySelector('.tm-key');
     if (!threeD) { if (key) key.remove(); return; }
     if (!key) { key = document.createElement('span'); key.className = 'legend-chip tm-key'; row.insertBefore(key, row.querySelector('.chart-num')); }
-    key.innerHTML = `<span class="legend-swatch swatch-3d"></span>3D <span class="legend-count">${threeD}</span>`;
+    key.innerHTML = `<span class="legend-swatch swatch-3d"></span>3D${hfrMark} <span class="legend-count">${threeD}</span>`;
   }
 
   // Screen readers get every format's count and its breakdown, without the footnote mark.
@@ -6165,7 +6180,10 @@ const venueCoords = {
   WHITBY:[40.7626,-73.9753], BEACON:[40.7805,-73.9813],
   ALAMOM:[40.7078,-74.0087], SYMPH:[40.7940,-73.9724],
   LENFE:[40.8166,-73.9583], TC:[40.8100,-73.9602], LAND:[40.7709,-73.9927],
-  SKIR:[40.7296,-73.9979], REGKA:[40.7550,-73.9233]
+  SKIR:[40.7296,-73.9979], REGKA:[40.7550,-73.9233],
+  POLIS:[40.7448,-73.9974], C123:[40.7619,-73.9663], ALAMOB:[40.6911,-73.9834],
+  MILLER:[40.8085,-73.9635], AMC19:[40.7385,-73.9899], AMC87:[40.7790,-73.9539],
+  DGA:[40.7644,-73.9776]
 };
 // Each venue's latest screening, by date and then by place in the log:
 // breaks a tie for the busiest venue.
