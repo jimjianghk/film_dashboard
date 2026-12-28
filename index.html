@@ -2652,13 +2652,14 @@ const venueFullNames = {
   SKIR:'NYU Skirball Center', REGKA:'Regal UA Kaufman Astoria',
   POLIS:'Cinépolis Chelsea', C123:'Cinema 123', ALAMOB:'Alamo Drafthouse Downtown Brooklyn',
   MILLER:'Miller Theatre at Columbia University', AMC19:'AMC 19th St. East',
-  AMC87:'AMC Orpheum', DGA:'DGA Theater',
+  AMC87:'AMC Orpheum', DGA:'DGA Theater', ASIA:'Asia Society',
+  SYND:'Syndicated Bar Theater Kitchen',
   OTHER:'Non-NYC or non-standard venues'
 };
 // Venues whose names take "the" in running text ("at the Museum of Modern Art").
 const VENUES_WITH_THE = new Set(['MOMA', 'PARIS', 'BAM', 'MOMI', 'SVA', 'MET', 'WHITBY', 'BEACON', 'LENFE', 'SKIR', 'DGA']);
 
-const DASHBOARD_START_YEAR = 2019;
+const DASHBOARD_START_YEAR = 2018;
 let DATA_FILES_BY_YEAR = {};
 let DEFAULT_DASHBOARD_YEAR = null;
 const getCurrentYearInNewYork = () => Number(new Intl.DateTimeFormat('en-US', {
@@ -3266,7 +3267,7 @@ const isOnOrBeforeYearPoint = (dateStr, cutoffDateStr) => normalizeYearPoint(dat
 const CUM_COVID_YEARS = ['2020', '2021'];
 // Past years' film lists for forecasting a year: every archive year before
 // it but the covid-distorted ones, reusing lists already loaded, plus
-// 2017 and 2018's daily counts expanded into bare {date} stubs. A missing file
+// 2017's daily counts expanded into bare {date} stubs. A missing file
 // drops out; a missing history file leaves the archive years alone.
 function loadForecastPastYears(year, knownFilmsByYear = {}) {
   const archiveFetches = Object.keys(DATA_FILES_BY_YEAR)
@@ -3666,9 +3667,9 @@ const previousYear = previousYearData?.films?.[0]?.date.slice(0,4) || previousDa
 // remainder (subscriptions billed monthly) prorates by elapsed days instead,
 // over just the subscription's months when the year file bounds them: 2020's
 // three monthly AMC fees cover January through March, until the theater
-// closures, and 2021's ten cover March through December. 2019 had two
-// subscriptions, so its file lists each: AMC's ran all year, and MoviePass
-// ended on August 31.
+// closures, and 2021's ten cover March through December. 2018 and 2019 had
+// two subscriptions, so their files list each: AMC's started on August 17,
+// 2018, and MoviePass ended on August 31, 2019.
 const previousYearMembershipFees = previousYearData?.membershipFees || 0;
 const previousMembershipPayments = previousYearData?.membershipPayments || [];
 const previousUndatedFees = previousYearMembershipFees - previousMembershipPayments.reduce((s, p) => s + p.amount, 0);
@@ -4654,8 +4655,8 @@ function animateCumForecast() {
 // archive years exist to forecast from, and only once the data day reaches
 // March 1: in January and February the volatile early fractions leave the
 // blend leaning almost entirely on the base rate, a forecast that barely
-// consults the year's own screenings. The pool also folds in 2017 and 2018,
-// which survive only as daily cumulative counts (data/history-counts.json)
+// consults the year's own screenings. The pool also folds in 2017,
+// which survives only as daily cumulative counts (data/history-counts.json)
 // expanded at load into bare {date} stubs that flow through the same
 // fraction, total, and month-share sums as the archives; 2020 and 2021
 // sit out as covid-distorted (both have archive views but stay out of the
@@ -4980,6 +4981,7 @@ function parseFormat(raw) {
   if (/IMAX.*70mm|70mm.*IMAX/i.test(clean)) return { base: '70mm', premium: 'IMAX', threeD };
   if (/IMAX/i.test(clean)) return { base: 'DCP', premium: 'IMAX', threeD };
   if (/Dolby/i.test(clean)) return { base: 'DCP', premium: 'Dolby', threeD };
+  if (/MX4D/i.test(clean)) return { base: 'DCP', premium: 'MX4D', threeD };
   if (/Prime/i.test(clean)) return { base: 'DCP', premium: 'Prime', threeD };
   if (/70mm/i.test(clean)) return { base: '70mm', premium: null, threeD };
   if (/35mm/i.test(clean)) return { base: '35mm', premium: null, threeD };
@@ -4988,8 +4990,8 @@ function parseFormat(raw) {
 }
 const BASE_ORDER = ['DCP', '35mm', '70mm', '16mm'];
 const STANDARD_FORMAT_KEY = '__std';
-const PREMIUM_TIE_ORDER = ['Dolby', 'IMAX', 'Prime', 'VistaVision'];
-const PREMIUM_LABEL = { '__std': 'Standard', 'IMAX': 'IMAX', 'Dolby': 'Dolby Cinema', 'Prime': 'AMC Prime', 'VistaVision': 'VistaVision' };
+const PREMIUM_TIE_ORDER = ['Dolby', 'IMAX', 'MX4D', 'Prime', 'VistaVision'];
+const PREMIUM_LABEL = { '__std': 'Standard', 'IMAX': 'IMAX', 'Dolby': 'Dolby Cinema', 'MX4D': 'MX4D', 'Prime': 'AMC Prime', 'VistaVision': 'VistaVision' };
 
 const formatBreakdown = {};
 FILMS.forEach(f => {
@@ -6183,7 +6185,7 @@ const venueCoords = {
   SKIR:[40.7296,-73.9979], REGKA:[40.7550,-73.9233],
   POLIS:[40.7448,-73.9974], C123:[40.7619,-73.9663], ALAMOB:[40.6911,-73.9834],
   MILLER:[40.8085,-73.9635], AMC19:[40.7385,-73.9899], AMC87:[40.7790,-73.9539],
-  DGA:[40.7644,-73.9776]
+  DGA:[40.7644,-73.9776], ASIA:[40.7700,-73.9645], SYND:[40.7050,-73.9331]
 };
 // Each venue's latest screening, by date and then by place in the log:
 // breaks a tie for the busiest venue.
