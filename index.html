@@ -262,6 +262,8 @@ h1 {
   letter-spacing: 0;
   text-transform: none;
 }
+/* A partial year's line above the dates sits as near to them as to the title. */
+.header-partial { margin-bottom: -16px; }
 /* On January 16 the title waits for the data to settle its year (see
    titleYearFlipChance). */
 .title-year-pending h1 { visibility: hidden; }
@@ -864,7 +866,8 @@ h1 {
   .calendars-row { grid-template-columns: minmax(0, 180px); }
 }
 /* Three full-size months need 620px; below that the calendar is in its phone
-   layout, two (or one) to a row, and leaves out months that haven't started. */
+   layout, two (or one) to a row, and leaves out months that haven't started
+   or that ended before the log began. */
 @media (max-width: 619px) {
   .heatmap-month.future { display: none; }
 }
@@ -922,8 +925,8 @@ h1 {
 .heatmap-cell.covid-closed {
   background: repeating-linear-gradient(-45deg, transparent 0 2px, rgba(0,0,0,0.07) 2px 4px), rgb(210,209,198);
 }
-/* A month that hasn't started yet fades its name and weekday letters to match
-   its future dates. */
+/* A month that hasn't started yet, or that ended before the log began, fades
+   its name and weekday letters to match its dates. */
 .heatmap-month.future .heatmap-month-label,
 .heatmap-month.future .cal-dayname { color: var(--text-dimmer); opacity: 0.4; }
 .heatmap-cell.watched-1 { background: rgb(var(--calendar-2-3-mid)); color: var(--text); }
@@ -2670,7 +2673,16 @@ const venueFormerNames = {
 // Venues whose names take "the" in running text ("at the Museum of Modern Art").
 const VENUES_WITH_THE = new Set(['MOMA', 'PARIS', 'BAM', 'MOMI', 'SVA', 'MET', 'WHITBY', 'BEACON', 'LENFE', 'SKIR', 'DGA']);
 
-const DASHBOARD_START_YEAR = 2017;
+const DASHBOARD_START_YEAR = 2016;
+// The log begins partway through its first year. A partial year's page says so
+// in its subtitle, with a footnote; its elapsed days and cumulative chart run
+// from the log's first day, and its calendar fades the days before it.
+// Comparisons and forecasts are drawn from whole years only, so the year after
+// it has no comparisons.
+const PARTIAL_YEARS = {
+  2016: { start: '2016-08-02', note: 'Screening logs begin on August 2, 2016, the day I moved to New York' }
+};
+const logStartOf = year => PARTIAL_YEARS[year]?.start || `${year}-01-01`;
 let DATA_FILES_BY_YEAR = {};
 let DEFAULT_DASHBOARD_YEAR = null;
 const getCurrentYearInNewYork = () => Number(new Intl.DateTimeFormat('en-US', {
@@ -2990,7 +3002,8 @@ const applyDashboardManifest = manifest => {
   dataFile = DATA_FILES_BY_YEAR[requestedDashboardYear];
   dashboardYears = Object.keys(DATA_FILES_BY_YEAR).sort((a, b) => Number(a) - Number(b));
   earliestDashboardYear = dashboardYears[0];
-  previousDashboardYear = dashboardYears[dashboardYears.indexOf(requestedDashboardYear) - 1];
+  const yearBefore = dashboardYears[dashboardYears.indexOf(requestedDashboardYear) - 1];
+  previousDashboardYear = PARTIAL_YEARS[yearBefore] ? null : yearBefore;
   yearMenuList.innerHTML = [...dashboardYears].reverse()
     .map(year => `<a href="${yearMenuUrlForYear(year)}" data-year="${year}" aria-label="${year}">${[...year].map(d => `<span${d === '1' ? ' class="year-digit-one"' : ''} aria-hidden="true">${d}</span>`).join('')}</a>`)
     .join('');
@@ -3275,13 +3288,14 @@ document.addEventListener('keydown', e => {
 // Same-date comparisons fold Feb. 29 into Feb. 28.
 const normalizeYearPoint = ds => ds.slice(5,10) === '02-29' ? '02-28' : ds.slice(5,10);
 const isOnOrBeforeYearPoint = (dateStr, cutoffDateStr) => normalizeYearPoint(dateStr) <= normalizeYearPoint(cutoffDateStr);
-const CUM_COVID_YEARS = ['2020', '2021'];
+// The covid-distorted years and any partial one are no guide to a whole year.
+const CUM_EXCLUDED_YEARS = ['2020', '2021', ...Object.keys(PARTIAL_YEARS)];
 // Past years' film lists for forecasting a year: every archive year before
-// it but the covid-distorted ones, reusing lists already loaded. A missing
-// file drops out.
+// it but the excluded ones, reusing lists already loaded. A missing file
+// drops out.
 function loadForecastPastYears(year, knownFilmsByYear = {}) {
   const archiveFetches = Object.keys(DATA_FILES_BY_YEAR)
-    .filter(y => y < year && !CUM_COVID_YEARS.includes(y))
+    .filter(y => y < year && !CUM_EXCLUDED_YEARS.includes(y))
     .sort()
     .map(y => {
       if (knownFilmsByYear[y]) return Promise.resolve(knownFilmsByYear[y]);
@@ -3593,8 +3607,10 @@ if (isFinalYear && IS_MEMORIAL_LANDING) showMemorial();
 
 // Data-day rule (shared with the cumulative chart): the most recent day with
 // data is today in New York if a film is logged today, otherwise yesterday.
-// Clamped to the dashboard's year.
-const yearStartForStats = new Date(dashYear + '-01-01T12:00:00');
+// Clamped to the dashboard's year, whose days count from January 1, or from
+// the day a partial year's log begins.
+const logStart = logStartOf(dashYear);
+const yearStartForStats = new Date(logStart + 'T12:00:00');
 const yearEndForStats = new Date(dashYear + '-12-31T12:00:00');
 const dayMsForStats = 86400000;
 const daysInYearForStats = Math.round((yearEndForStats - yearStartForStats) / dayMsForStats) + 1;
@@ -3695,7 +3711,7 @@ const totalRuntime = currentStats.totalRuntimeHours * 60;
 const totalSpent = currentStats.totalSpent;
 const uniqueVenues = currentStats.uniqueVenues;
 const daysElapsed = IS_ALL_MODE
-  ? Math.round((dataDayDate - new Date(dashboardYears[0] + '-01-01T12:00:00')) / dayMsForStats) + 1
+  ? Math.round((dataDayDate - new Date(logStartOf(dashboardYears[0]) + 'T12:00:00')) / dayMsForStats) + 1
   : dataDayIdxForStats + 1;
 const daysAtCinema = currentStats.daysAtCinema;
 
@@ -3703,10 +3719,11 @@ const daysAtCinema = currentStats.daysAtCinema;
 // One registry hands out the marker symbols in the traditional pecking
 // order. A marker site claims its note where it renders, and the first claim
 // of each id takes the next free symbol, so allocation follows first
-// appearance on the page: the script builds sections in DOM order (stat
-// cards, the cumulative chart's forecast switch when it is showing, format
-// chart's 3D key and DCP label, rating chart's repertory toggle, decade chart,
-// log table). Repeat claims keep their symbol; a claim with new text (the dedup toggle flips the Various note between singular
+// appearance on the page: the script builds sections in DOM order (a partial
+// year's subtitle, stat cards, the cumulative chart's forecast switch when it
+// is showing, format chart's 3D key and DCP label, rating chart's repertory
+// toggle, decade chart, log table). Repeat claims keep their symbol; a claim
+// with new text (the dedup toggle flips the Various note between singular
 // and plural) rewrites the note in place.
 const FOOTNOTE_SYMBOLS = ['*', '†', '‡', '§', '**', '††', '‡‡', '§§'];
 const footnotes = [];
@@ -3724,6 +3741,11 @@ function footnoteMark(id, text) {
   }
   return note.symbol;
 }
+// A partial year's subtitle says so on a line above the dates. Its note, which
+// the days-at-the-cinema card shares, gives the day the log begins.
+const partialYear = PARTIAL_YEARS[dashYear];
+const partialMark = partialYear ? footnoteMark('partial', partialYear.note) : '';
+if (partialYear) document.getElementById('date-range').insertAdjacentHTML('afterbegin', `<div class="header-partial">Partial year${partialMark}</div>`);
 // Foreign tickets show their local price in the log; the total-spending stat
 // uses the parser's USD conversions, which its footnote calls out.
 const membershipMark = footnoteMark('membership', FILMS.some(f => f.currency)
@@ -3735,7 +3757,7 @@ const statsCompareToggleWrap = document.getElementById('stats-compare-toggle-wra
 const statsCompareToggle = document.getElementById('stats-compare-toggle');
 statsRowEl.innerHTML = [
   { val: totalFilms, label: totalFilms === 1 ? 'Screening' : 'Screenings', compare: statComparisons.totalFilms },
-  { val: `${daysAtCinema}<span class="stat-val-slash">/</span>${daysElapsed}`, label: daysAtCinema === 1 ? 'Day at the cinema' : 'Days at the cinema', compare: statComparisons.daysAtCinema },
+  { val: `${daysAtCinema}<span class="stat-val-slash">/</span>${daysElapsed}`, label: (daysAtCinema === 1 ? 'Day at the cinema' : 'Days at the cinema') + partialMark, compare: statComparisons.daysAtCinema },
   { val: avgRating, label: 'Average rating', compare: statComparisons.avgRating },
   { val: `${(totalRuntime/60).toFixed(1)}h`, label: 'Total runtime', compare: statComparisons.totalRuntimeHours },
   { val: `$${totalSpent.toFixed(0)}`, label: 'Total spending' + membershipMark, compare: statComparisons.totalSpent },
@@ -4017,16 +4039,16 @@ function formatForecastMargin(margin) {
 // average drawn on top. The average includes the current year through its
 // data day; past that day it continues on the previous years alone, with a
 // one-day break where the basis changes. Each year's own curve runs to its
-// end. The covid-distorted years stay off this chart and out of its
-// average, as they stay out of the forecast pool, though the rest of the
-// all-years page still counts their screenings.
+// end. The years excluded from the forecast pool stay off this chart and out
+// of its average too, though the rest of the all-years page still counts
+// their screenings.
 const CUM_REF_YEAR = '2023';
 function buildAllYearsCum() {
   const refStart = new Date(CUM_REF_YEAR + '-01-01T12:00:00');
   const refDayIdx = ds => Math.round((new Date(CUM_REF_YEAR + '-' + normalizeYearPoint(ds) + 'T12:00:00') - refStart) / dayMsForStats);
   const dataDayIdx = refDayIdx(endDate);
   const years = allYearsFilmsByYear
-    .filter(([year]) => !CUM_COVID_YEARS.includes(year))
+    .filter(([year]) => !CUM_EXCLUDED_YEARS.includes(year))
     .map(([year, films]) => {
       const cum = new Array(365).fill(0);
       films.forEach(f => { cum[refDayIdx(f.date)]++; });
@@ -4103,9 +4125,10 @@ function renderCumulativeChart(anim) {
   const innerW = W - ML - MR;
   const innerH = H - MT - MB;
   // All-years mode draws on the reference calendar instead of the dashboard
-  // year, and always over the full twelve months.
+  // year, and always over the full twelve months. A partial year's chart
+  // starts on the day its log begins.
   const chartYear = IS_ALL_MODE ? CUM_REF_YEAR : dashYear;
-  const yearStart = new Date(chartYear + '-01-01T12:00:00');
+  const yearStart = new Date(logStartOf(chartYear) + 'T12:00:00');
   const yearEnd = new Date(chartYear + '-12-31T12:00:00');
   const dayMs = 86400000;
   const daysInYear = Math.round((yearEnd - yearStart) / dayMs) + 1;
@@ -4161,8 +4184,8 @@ function renderCumulativeChart(anim) {
       points.push({x: dataDayIdx, y: cum});
     }
   }
-  // Day d's point stands at its end, so the axis runs from the start of
-  // January 1 (d = -1) to the end of day endIdx.
+  // Day d's point stands at its end, so the axis runs from the start of its
+  // first day (d = -1) to the end of day endIdx.
   const xScale = day => ML + ((day + 1) / (endIdx + 1)) * innerW;
   const offAxis = cumAxis(total, innerH);
   const onAxis = cumForecast ? cumAxis(Math.max(total, cumForecast.maxHi), innerH, 0) : offAxis;
@@ -4195,14 +4218,15 @@ function renderCumulativeChart(anim) {
     yAxis += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="${v===0?'var(--text)':'rgb(192,192,191)'}" stroke-width="1.5"${op}/>`;
     yAxis += `<text x="${W}" y="${(y - labelRise).toFixed(2)}" text-anchor="end" font-family="'Dashboard Sans',sans-serif" font-size="1rem" font-weight="350" fill="var(--text)"${op}>${Math.round(v)}</text>`;
   });
-  const useShortLabels = (forecastTarget ? 11 : baseEndMonth) >= 10 && window.matchMedia('(max-width: 500px)').matches;
+  const startMonth = yearStart.getMonth();
+  const useShortLabels = (forecastTarget ? 11 : baseEndMonth) - startMonth >= 10 && window.matchMedia('(max-width: 500px)').matches;
   const months = useShortLabels
     ? ['J','F','M','A','M','J','J','A','S','O','N','D']
     : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   // Ticks mark each month's start. In The Economist's proportions (2pt, 3pt
   // and 5pt in print), the year's first and last ticks are five-thirds the
-  // length of a month's, and the closing tick of a month still under way
-  // two-thirds.
+  // length of a month's, and the ticks that open or close the axis partway
+  // through a month two-thirds.
   const MONTH_TICK = 5, SHORT_TICK = MONTH_TICK * 2 / 3, YEAR_TICK = MONTH_TICK * 5 / 3;
   const tickLine = (x, len, op = '') => `<line x1="${x}" x2="${x}" y1="${MT+innerH+0.75}" y2="${(MT+innerH+0.75+len).toFixed(2)}" stroke="var(--text)" stroke-width="1.5"${op}/>`;
   // The day whose end starts month m; December's end for m = 12.
@@ -4215,15 +4239,15 @@ function renderCumulativeChart(anim) {
   const labelGap = labelFontPx * 5 / 16;
   let prevLabelRight = -Infinity;
   let xAxis = '';
-  for (let m = 0; m <= endMonth; m++) {
+  for (let m = startMonth; m <= endMonth; m++) {
     const alpha = m <= baseEndMonth ? 1 : p;
     if (alpha <= 0.001) continue;
     const op = alpha < 1 ? ` opacity="${alpha.toFixed(3)}"` : '';
-    const startEdge = Math.min(monthEdge(m), endIdx);
+    const startEdge = Math.max(-1, Math.min(monthEdge(m), endIdx));
     const fullEnd = monthEdge(m + 1);
     const endEdge = Math.min(fullEnd, endIdx);
     const x = xScale(startEdge);
-    xAxis += tickLine(x, m === 0 ? YEAR_TICK : MONTH_TICK, op);
+    xAxis += tickLine(x, m === 0 ? YEAR_TICK : monthEdge(m) < -1 ? SHORT_TICK : MONTH_TICK, op);
     const labelW = measureLabel(months[m], labelFontPx, 350);
     let labelX = (x + xScale(endEdge)) / 2;
     if (endEdge < fullEnd && m <= baseEndMonth) {
@@ -4645,12 +4669,13 @@ function animateCumForecast() {
 // March 1: in January and February the volatile early fractions leave the
 // blend leaning almost entirely on the base rate, a forecast that barely
 // consults the year's own screenings. 2020 and 2021 sit out as
-// covid-distorted (both have archive views but stay out of the pool).
+// covid-distorted and 2016 as partial (all three have archive views but
+// stay out of the pool).
 // Past-year data loads on first use; the already-fetched previous
 // year is reused rather than fetched again. Once the data day reaches Dec.
 // 31 no day is left to forecast, so the toggle hides again.
 const cumForecastYears = Object.keys(DATA_FILES_BY_YEAR || {})
-  .filter(y => y < dashYear && !CUM_COVID_YEARS.includes(y))
+  .filter(y => y < dashYear && !CUM_EXCLUDED_YEARS.includes(y))
   .sort();
 const cumForecastSeasonOpen = endDate >= dashYear + '-03-01' && endDate < dashYear + '-12-31';
 if (!IS_ALL_MODE && isCurrentDashboardYear && cumForecastSeasonOpen && cumForecastYears.length && FILMS.length) {
@@ -7242,7 +7267,8 @@ if (!IS_ALL_MODE) {
     filmsByDate[f.date].push(f);
   });
   // Calendar always spans the whole dashboard year, Jan. through Dec.; days
-  // after today in New York render as faded future tiles.
+  // after today in New York render as faded future tiles, and so do the days
+  // before a partial year's log begins.
   const months = [];
   let cursor = new Date(parseInt(dashYear), 0, 1);
   while (cursor <= yearEndForStats) {
@@ -7260,7 +7286,8 @@ if (!IS_ALL_MODE) {
   months.forEach(m => {
     const div = document.createElement('div');
     div.className = 'heatmap-month';
-    if (`${m.year}-${String(m.month+1).padStart(2,'0')}-01` > todayStr) div.classList.add('future');
+    const monthStr = `${m.year}-${String(m.month+1).padStart(2,'0')}`;
+    if (`${monthStr}-01` > todayStr || `${monthStr}-${m.days}` < logStart) div.classList.add('future');
     let html = `<div class="heatmap-month-label">${m.name}</div><div class="cal-grid">`;
     dayNames.forEach(dn => { html += `<div class="cal-dayname">${dn}</div>`; });
     const startDay = new Date(m.year, m.month, 1).getDay();
@@ -7268,8 +7295,8 @@ if (!IS_ALL_MODE) {
     for (let d = 1; d <= m.days; d++) {
       const ds = `${m.year}-${String(m.month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
       const films = filmsByDate[ds] || [];
-      const isFuture = ds > todayStr;
-      if (isFuture) {
+      const isFaded = ds > todayStr || ds < logStart;
+      if (isFaded) {
         html += `<div class="heatmap-cell future">${d}</div>`;
       } else {
         if (films.length > 0 && films.every(f => f.rating == null)) hasUnratedCalendarDay = true;

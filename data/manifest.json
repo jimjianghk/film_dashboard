@@ -2,6 +2,7 @@
   "defaultYear": "2026",
   "lastScreeningDate": "2026-12-27",
   "years": {
+    "2016": "data/data-2016.json",
     "2017": "data/data-2017.json",
     "2018": "data/data-2018.json",
     "2019": "data/data-2019.json",
