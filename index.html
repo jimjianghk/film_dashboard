@@ -2653,13 +2653,13 @@ const venueFullNames = {
   POLIS:'Cinépolis Chelsea', C123:'Cinema 123', ALAMOB:'Alamo Drafthouse Downtown Brooklyn',
   MILLER:'Miller Theatre at Columbia University', AMC19:'AMC 19th St. East',
   AMC87:'AMC Orpheum', DGA:'DGA Theater', ASIA:'Asia Society',
-  SYND:'Syndicated Bar Theater Kitchen',
+  SYND:'Syndicated Bar Theater Kitchen', PLAZA:'Lincoln Plaza Cinemas', SUN:'Sunshine Cinema',
   OTHER:'Non-NYC or non-standard venues'
 };
 // Venues whose names take "the" in running text ("at the Museum of Modern Art").
 const VENUES_WITH_THE = new Set(['MOMA', 'PARIS', 'BAM', 'MOMI', 'SVA', 'MET', 'WHITBY', 'BEACON', 'LENFE', 'SKIR', 'DGA']);
 
-const DASHBOARD_START_YEAR = 2018;
+const DASHBOARD_START_YEAR = 2017;
 let DATA_FILES_BY_YEAR = {};
 let DEFAULT_DASHBOARD_YEAR = null;
 const getCurrentYearInNewYork = () => Number(new Intl.DateTimeFormat('en-US', {
@@ -3266,9 +3266,8 @@ const normalizeYearPoint = ds => ds.slice(5,10) === '02-29' ? '02-28' : ds.slice
 const isOnOrBeforeYearPoint = (dateStr, cutoffDateStr) => normalizeYearPoint(dateStr) <= normalizeYearPoint(cutoffDateStr);
 const CUM_COVID_YEARS = ['2020', '2021'];
 // Past years' film lists for forecasting a year: every archive year before
-// it but the covid-distorted ones, reusing lists already loaded, plus
-// 2017's daily counts expanded into bare {date} stubs. A missing file
-// drops out; a missing history file leaves the archive years alone.
+// it but the covid-distorted ones, reusing lists already loaded. A missing
+// file drops out.
 function loadForecastPastYears(year, knownFilmsByYear = {}) {
   const archiveFetches = Object.keys(DATA_FILES_BY_YEAR)
     .filter(y => y < year && !CUM_COVID_YEARS.includes(y))
@@ -3280,28 +3279,7 @@ function loadForecastPastYears(year, knownFilmsByYear = {}) {
         .then(d => d?.films || null)
         .catch(() => null);
     });
-  const historyFetch = fetch('data/history-counts.json', { cache: 'no-store' })
-    .then(r => r.ok ? r.json() : null)
-    .then(counts => {
-      if (!counts) return [];
-      const monthLengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-      return Object.entries(counts).map(([countYear, cum]) => {
-        const films = [];
-        let doy = 0;
-        monthLengths.forEach((len, m) => {
-          for (let day = 1; day <= len; day++) {
-            doy++;
-            const added = (cum[doy - 1] || 0) - (doy > 1 ? cum[doy - 2] || 0 : 0);
-            const date = `${countYear}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-            for (let k = 0; k < added; k++) films.push({ date });
-          }
-        });
-        return films;
-      });
-    })
-    .catch(() => []);
-  return Promise.all([Promise.all(archiveFetches), historyFetch])
-    .then(([lists, history]) => lists.filter(Boolean).concat(history.filter(h => h.length)));
+  return Promise.all(archiveFetches).then(lists => lists.filter(Boolean));
 }
 function forecastYear(films, year, cutoff, pastFilmsLists) {
   const cumNow = films.filter(f => f.date <= cutoff).length;
@@ -3667,9 +3645,9 @@ const previousYear = previousYearData?.films?.[0]?.date.slice(0,4) || previousDa
 // remainder (subscriptions billed monthly) prorates by elapsed days instead,
 // over just the subscription's months when the year file bounds them: 2020's
 // three monthly AMC fees cover January through March, until the theater
-// closures, and 2021's ten cover March through December. 2018 and 2019 had
-// two subscriptions, so their files list each: AMC's started on August 17,
-// 2018, and MoviePass ended on August 31, 2019.
+// closures, and 2021's ten cover March through December. The files for 2017
+// to 2019 list each subscription: MoviePass ran from October 1, 2017 to
+// August 31, 2019, and AMC's started on August 17, 2018.
 const previousYearMembershipFees = previousYearData?.membershipFees || 0;
 const previousMembershipPayments = previousYearData?.membershipPayments || [];
 const previousUndatedFees = previousYearMembershipFees - previousMembershipPayments.reduce((s, p) => s + p.amount, 0);
@@ -4655,12 +4633,9 @@ function animateCumForecast() {
 // archive years exist to forecast from, and only once the data day reaches
 // March 1: in January and February the volatile early fractions leave the
 // blend leaning almost entirely on the base rate, a forecast that barely
-// consults the year's own screenings. The pool also folds in 2017,
-// which survives only as daily cumulative counts (data/history-counts.json)
-// expanded at load into bare {date} stubs that flow through the same
-// fraction, total, and month-share sums as the archives; 2020 and 2021
-// sit out as covid-distorted (both have archive views but stay out of the
-// pool), and a missing history file degrades to the archive years alone. Past-year data loads on first use; the already-fetched previous
+// consults the year's own screenings. 2020 and 2021 sit out as
+// covid-distorted (both have archive views but stay out of the pool).
+// Past-year data loads on first use; the already-fetched previous
 // year is reused rather than fetched again. Once the data day reaches Dec.
 // 31 no day is left to forecast, so the toggle hides again.
 const cumForecastYears = Object.keys(DATA_FILES_BY_YEAR || {})
@@ -4983,6 +4958,7 @@ function parseFormat(raw) {
   if (/Dolby/i.test(clean)) return { base: 'DCP', premium: 'Dolby', threeD };
   if (/MX4D/i.test(clean)) return { base: 'DCP', premium: 'MX4D', threeD };
   if (/Prime/i.test(clean)) return { base: 'DCP', premium: 'Prime', threeD };
+  if (/\bVR\b/i.test(clean)) return { base: 'DCP', premium: 'VR', threeD };
   if (/70mm/i.test(clean)) return { base: '70mm', premium: null, threeD };
   if (/35mm/i.test(clean)) return { base: '35mm', premium: null, threeD };
   if (/16mm/i.test(clean)) return { base: '16mm', premium: null, threeD };
@@ -4990,8 +4966,8 @@ function parseFormat(raw) {
 }
 const BASE_ORDER = ['DCP', '35mm', '70mm', '16mm'];
 const STANDARD_FORMAT_KEY = '__std';
-const PREMIUM_TIE_ORDER = ['Dolby', 'IMAX', 'MX4D', 'Prime', 'VistaVision'];
-const PREMIUM_LABEL = { '__std': 'Standard', 'IMAX': 'IMAX', 'Dolby': 'Dolby Cinema', 'MX4D': 'MX4D', 'Prime': 'AMC Prime', 'VistaVision': 'VistaVision' };
+const PREMIUM_TIE_ORDER = ['Dolby', 'IMAX', 'MX4D', 'Prime', 'VistaVision', 'VR'];
+const PREMIUM_LABEL = { '__std': 'Standard', 'IMAX': 'IMAX', 'Dolby': 'Dolby Cinema', 'MX4D': 'MX4D', 'Prime': 'AMC Prime', 'VistaVision': 'VistaVision', 'VR': 'VR' };
 
 const formatBreakdown = {};
 FILMS.forEach(f => {
@@ -6441,8 +6417,11 @@ function renderRuntimeChart(force) {
   const gapItemCountForCalc = items.filter(i => i.type === 'gap').length;
   const totalUnits = barCountForCalc + 2 * gapItemCountForCalc;
   const flexGaps = Math.max(0, items.length - 1);
-  chartEl.style.minWidth = `${totalUnits * MIN_BAR + flexGaps * MIN_GAP + AXIS_MARGIN + axisW}px`;
   const availableW = scroller.clientWidth - parseFloat(getComputedStyle(scroller).paddingLeft) - AXIS_MARGIN - axisW;
+  // Where the room falls short by less than one bar, the bars narrow a little to fit instead of scrolling.
+  const fitBar = (availableW - flexGaps * MIN_GAP) / totalUnits;
+  const minBar = fitBar < MIN_BAR && (MIN_BAR - fitBar) * totalUnits < MIN_BAR ? fitBar : MIN_BAR;
+  chartEl.style.minWidth = `${totalUnits * minBar + flexGaps * MIN_GAP + AXIS_MARGIN + axisW}px`;
   const estBarW = availableW / (totalUnits + flexGaps / GAP_RATIO);
   const gap = estBarW >= MIN_BAR ? Math.max(MIN_GAP, Math.round(estBarW / GAP_RATIO)) : MIN_GAP;
   chartEl.style.gap = gap + 'px';
@@ -6471,14 +6450,14 @@ function renderRuntimeChart(force) {
     }
     if (it.type === 'gap') {
       dotsLabel = `<span style="left:50%;bottom:-22px;letter-spacing:2px;${labelCss.replace('top:0;','')}">···</span>`;
-      barsHtml += `<div style="flex:2 2 0;min-width:48px;position:relative;">${tick}${label}${dotsLabel}${endTick}${endLabel}</div>`;
+      barsHtml += `<div style="flex:2 2 0;min-width:${2 * minBar}px;position:relative;">${tick}${label}${dotsLabel}${endTick}${endLabel}</div>`;
     } else {
       const prevIsBar = idx > 0 && items[idx-1].type === 'bar';
       const nextIsBar = idx < items.length-1 && items[idx+1].type === 'bar';
       const lo = prevIsBar ? halfGap : 8;
       // The axis line runs on under the count axis, which carries it to the edge.
       const ro = isLast ? AXIS_MARGIN + axisW : nextIsBar ? halfGap : 8;
-      barsHtml += `<div data-bin="${it.bin}" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:24px;position:relative;">
+      barsHtml += `<div data-bin="${it.bin}" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:${minBar}px;position:relative;">
         <div class="hist-bar" role="img" style="width:100%;background:var(--chart-red);border-radius:0;"></div>
         <div style="position:absolute;left:-${lo}px;right:-${ro}px;bottom:-1.5px;height:1.5px;background:var(--text);pointer-events:none;"></div>
         ${tick}${label}${endTick}${endLabel}
@@ -6553,7 +6532,8 @@ const venueCoords = {
   SKIR:[40.7296,-73.9979], REGKA:[40.7550,-73.9233],
   POLIS:[40.7448,-73.9974], C123:[40.7619,-73.9663], ALAMOB:[40.6911,-73.9834],
   MILLER:[40.8085,-73.9635], AMC19:[40.7385,-73.9899], AMC87:[40.7790,-73.9539],
-  DGA:[40.7644,-73.9776], ASIA:[40.7700,-73.9645], SYND:[40.7050,-73.9331]
+  DGA:[40.7644,-73.9776], ASIA:[40.7700,-73.9645], SYND:[40.7050,-73.9331],
+  PLAZA:[40.7705,-73.9816], SUN:[40.7230,-73.9900]
 };
 // Each venue's latest screening, by date and then by place in the log:
 // breaks a tie for the busiest venue.
