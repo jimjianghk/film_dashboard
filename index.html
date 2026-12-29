@@ -555,7 +555,7 @@ h1 {
   padding: 3px 8px;
   border-radius: 0;
   font-size: 1rem;
-  white-space: nowrap;
+  white-space: pre; /* one line, or two for a name with a break in it */
   z-index: 10000; /* joins the tooltip layer, above the chart nav like the cursor tooltips */
   pointer-events: none;
   box-shadow: 2px 2px 0 rgba(0,0,0,0.15);
@@ -2019,7 +2019,7 @@ footer img.footer-favicon {
   .tooltip { border-radius: 18px; border-width: 0; }
   /* left -11px + 11px padding keeps tip text flush with the label text */
   .venue-tip {
-    border-radius: 999px;
+    border-radius: 1rem; /* fully round on one line */
     border-width: 0;
     padding: 4px 11px;
     left: -11px;
@@ -2654,7 +2654,18 @@ const venueFullNames = {
   MILLER:'Miller Theatre at Columbia University', AMC19:'AMC 19th St. East',
   AMC87:'AMC Orpheum', DGA:'DGA Theater', ASIA:'Asia Society',
   SYND:'Syndicated Bar Theater Kitchen', PLAZA:'Lincoln Plaza Cinemas', SUN:'Sunshine Cinema',
+  REG42:'Regal Times Square', ARMORY:'Park Avenue Armory',
   OTHER:'Non-NYC or non-standard venues'
+};
+// Names that venues went by in earlier years, each with the last year it
+// is used for; venueFullNames has the one used since. A name with a line
+// break in it is always shown on two lines.
+const venueFormerNames = {
+  FLC: [
+    [2018, 'Film Society of Lincoln Center'],
+    [2019, 'Film at Lincoln Center\n(Film Society of Lincoln Center)']
+  ],
+  REG42: [[2016, 'Regal E-Walk Stadium']]
 };
 // Venues whose names take "the" in running text ("at the Museum of Modern Art").
 const VENUES_WITH_THE = new Set(['MOMA', 'PARIS', 'BAM', 'MOMI', 'SVA', 'MET', 'WHITBY', 'BEACON', 'LENFE', 'SKIR', 'DGA']);
@@ -6503,8 +6514,12 @@ const venueArr = Object.entries(venueCounts).sort((a,b) => {
   return b[1] - a[1];
 });
 const venueHalf = Math.ceil(venueArr.length / 2);
+// A venue's full name in the year on view.
+const venueNameOnView = code =>
+  (venueFormerNames[code] || []).find(([lastYear]) => dashYear <= lastYear)?.[1] || venueFullNames[code];
 const venueRows = arr => arr.map(([v]) => {
-  const venueTip = venueFullNames[v] ? `<span class="venue-tip">${escapeHtml(venueFullNames[v])}</span>` : '';
+  const fullName = venueNameOnView(v);
+  const venueTip = fullName ? `<span class="venue-tip">${escapeHtml(fullName)}</span>` : '';
   return barRowMarkup(escapeHtml(v), escapeHtml(v) + venueTip, `venue-bar${v === 'OTHER' ? ' venue-bar-other' : ''}`);
 }).join('');
 const venueChartEl = document.getElementById('venue-chart');
@@ -6533,7 +6548,8 @@ const venueCoords = {
   POLIS:[40.7448,-73.9974], C123:[40.7619,-73.9663], ALAMOB:[40.6911,-73.9834],
   MILLER:[40.8085,-73.9635], AMC19:[40.7385,-73.9899], AMC87:[40.7790,-73.9539],
   DGA:[40.7644,-73.9776], ASIA:[40.7700,-73.9645], SYND:[40.7050,-73.9331],
-  PLAZA:[40.7705,-73.9816], SUN:[40.7230,-73.9900]
+  PLAZA:[40.7705,-73.9816], SUN:[40.7230,-73.9900], REG42:[40.7570,-73.9889],
+  ARMORY:[40.7672,-73.9655]
 };
 // Each venue's latest screening, by date and then by place in the log:
 // breaks a tie for the busiest venue.
@@ -6704,8 +6720,10 @@ function renderVenueMap(force) {
   // A venue's name on one line and, where it has the words, broken into
   // two and into three, each time at the breaks that leave the longest
   // line shortest; of breaks equal on that, the later, which keeps "of
-  // Music" together rather than leaving "Brooklyn" alone.
+  // Music" together rather than leaving "Brooklyn" alone. A name that
+  // comes with a line break is only broken there.
   const wrappings = name => {
+    if (name.includes('\n')) return [name.split('\n')];
     const words = name.split(' '), width = line => measureVenueLabel(line, fontPx);
     const best = (start, parts) => {
       if (parts === 1) return [words.slice(start).join(' ')];
@@ -6736,9 +6754,10 @@ function renderVenueMap(force) {
   // the state names' rectangles.
   const NAME_GAP = 12;
   const placeLabel = (c, names) => {
-    const count = String(c.count), options = [];
-    for (const lines of wrappings(venueFullNames[c.code] || c.code)) {
-      const w = Math.max(...lines.concat(count).map(line => measureVenueLabel(line, fontPx))), h = capHeight + lines.length * lineHeight;
+    const count = String(c.count), options = [], wrapped = wrappings(venueNameOnView(c.code) || c.code);
+    const sizeOf = lines => [Math.max(...lines.concat(count).map(line => measureVenueLabel(line, fontPx))), capHeight + lines.length * lineHeight];
+    for (const lines of wrapped) {
+      const [w, h] = sizeOf(lines);
       const sideTop = clamp(c.cy - h / 2, EDGE, H - EDGE - h), below = c.cy + c.r + GAP, above = c.cy - c.r - GAP - h;
       const centered = clamp(c.cx - w / 2, EDGE, W - EDGE - w), starting = clamp(c.cx - c.r, EDGE, W - EDGE - w), ending = clamp(c.cx + c.r - w, EDGE, W - EDGE - w);
       const places = [
@@ -6769,10 +6788,11 @@ function renderVenueMap(force) {
     }
     const before = (p, q) => { const i = p.rank.findIndex((v, k) => v !== q.rank[k]); return i >= 0 && p.rank[i] < q.rank[i]; };
     if (options.length) return options.reduce((best, p) => before(p, best) ? p : best);
-    // Nowhere fits: one line, below the circle or as near below as the frame allows.
-    const line = venueFullNames[c.code] || c.code, w = Math.max(measureVenueLabel(line, fontPx), measureVenueLabel(count, fontPx)), h = blockHeight;
+    // Nowhere fits: the first wrapping, below the circle or as near below
+    // as the frame allows.
+    const [w, h] = sizeOf(wrapped[0]);
     const left = clamp(c.cx - w / 2, EDGE, Math.max(EDGE, W - EDGE - w));
-    return { anchor: 'middle', left, x: left + w / 2, top: clamp(c.cy + c.r + GAP, EDGE, H - EDGE - h), lines: [line, count], w, h };
+    return { anchor: 'middle', left, x: left + w / 2, top: clamp(c.cy + c.r + GAP, EDGE, H - EDGE - h), lines: wrapped[0].concat(count), w, h };
   };
   // Where the label at rest will sit, for the state names to keep off.
   const atRest = busiest && (() => {
