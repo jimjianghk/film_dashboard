@@ -3749,7 +3749,7 @@ if (partialYear) document.getElementById('date-range').insertAdjacentHTML('after
 // Foreign tickets show their local price in the log; the total-spending stat
 // uses the parser's USD conversions, which its footnote calls out.
 const membershipMark = footnoteMark('membership', FILMS.some(f => f.currency)
-  ? 'Includes membership fees; non-USD prices converted using market exchange rates'
+  ? 'Includes membership fees; non-USD prices are converted using market exchange rates'
   : 'Includes membership fees');
 
 const statsRowEl = document.getElementById('stats-row');
