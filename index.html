@@ -3623,9 +3623,13 @@ const endDate = `${dataDayDate.getFullYear()}-${String(dataDayDate.getMonth()+1)
 const subtitleEndDate = isCurrentDashboardYear ? endDate : lastDate;
 settleTitleYear(endDate);
 
+// A year whose data so far falls on a single day states that date once.
+const dateRangeLabel = subtitleEndDate === firstDate
+  ? fmtDate(firstDate)
+  : `${fmtDate(firstDate)}–${fmtDate(subtitleEndDate)}`;
 document.getElementById('date-range').innerHTML = IS_ALL_MODE
   ? `${dashboardYears[0]}–${dashboardYears[dashboardYears.length - 1]}&nbsp;&nbsp;·&nbsp;&nbsp;New York City`
-  : `${fmtDate(firstDate)}–${fmtDate(subtitleEndDate)}&nbsp;&nbsp;·&nbsp;&nbsp;New York City`;
+  : `${dateRangeLabel}&nbsp;&nbsp;·&nbsp;&nbsp;New York City`;
 
 // ====== STATS ======
 function countDaysThroughYearPoint(year, cutoffDateStr) {
