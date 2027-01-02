@@ -11,42 +11,41 @@
   .state h2 { font-size: 15px; margin: 0 0 2px; }
   .state p { margin: 0 0 8px; font-size: 13px; color: #3f3c36; min-height: 54px; }
   .state img { display: block; width: 342px; height: 162px; border-radius: 22px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-  code { font: 12px ui-monospace, Menlo, monospace; background: #ebe9dc; padding: 1px 4px; border-radius: 3px; }
 </style>
 </head>
 <body>
 <h1>Cinema Log · every state of the first line</h1>
-<p class="sub">Rendered by the widget itself, run at each date against your real data. The first line follows the site's "end data day": today in New York once a screening is logged, otherwise yesterday.</p>
+<p class="sub">Rendered by the widget itself, run at each date against your real data. It goes by the site's end data day: today in New York once a screening is logged, otherwise yesterday. The forecast is the site's own, worked out the same way at each drawing.</p>
 <div class="grid">
   <div class="state">
-    <h2>1 · "<i>N</i> screenings in <i>last year</i>"</h2>
-    <p>From the end of the year until the new year's first screening syncs: Jan 1 this year, until your 2027 sync that afternoon. Also on Dec 31 itself, once a screening is logged that day.</p>
-    <img src="first-line/6-over.svg" alt="402 screenings in 2026">
+    <h2>No forecast · "<i>N</i> screening", singular</h2>
+    <p>Before the end data day reaches March 1. This is the widget now: 1 screening in 2027, on Jan 1.</p>
+    <img src="first-line/a-one.svg" alt="1 screening">
   </div>
   <div class="state">
-    <h2>2 · "<i>N</i> so far, forecast from Mar 1"</h2>
-    <p>From the year's first screening until the end data day reaches March 1, as the site hides its forecast until then. This is the widget now: 1 screening in 2027.</p>
-    <img src="first-line/1-so-far.svg" alt="1 so far, forecast from Mar 1">
+    <h2>No forecast · "<i>N</i> screenings"</h2>
+    <p>Still before March 1, with more than one: Feb 14, 2026, with nothing yet that day, counted to Feb 13.</p>
+    <img src="first-line/c-before-march.svg" alt="44 screenings">
   </div>
   <div class="state">
-    <h2>3 · "<i>N</i> on pace for <i>F</i>±<i>M</i>", early</h2>
-    <p>From March 1 to Dec 30, with the site's year-end forecast and its 70% margin. On Mar 1, 2026 it read 63, on pace for 340±47. The margin is widest in March.</p>
-    <img src="first-line/2-early.svg" alt="63 on pace for 340±47">
+    <h2>No forecast · the year is over</h2>
+    <p>Dec 31 once a screening is logged that day, and from Jan 1 until the new year's first screening syncs. Here: Jan 1, 2027, in the morning.</p>
+    <img src="first-line/b-over.svg" alt="402 screenings">
   </div>
   <div class="state">
-    <h2>3 · the same, mid-year</h2>
-    <p>June 30, 2026: no screening yet that day, so the line stands at June 29: 206, on pace for 382±36.</p>
-    <img src="first-line/3-mid.svg" alt="206 on pace for the mid-year forecast">
+    <h2>Forecast · "<i>N</i> on pace for <i>F</i>±<i>M</i>"</h2>
+    <p>From the end data day March 1 to Dec 30, as the site shows its forecast. On Mar 1, 2026: 63, on pace for 340±47.</p>
+    <img src="first-line/d-early.svg" alt="63 on pace for 340±47">
   </div>
   <div class="state">
-    <h2>3 · the same, late December</h2>
-    <p>Dec 30, 2026, the last screening of the year: the margin narrows to ±1. On Dec 31, with no screening logged that day, the line stays as it was on Dec 30.</p>
-    <img src="first-line/4-late.svg" alt="402 on pace for 403±1">
+    <h2>Forecast · Dec 31 with nothing logged</h2>
+    <p>The end data day is still Dec 30, so the forecast stays, as on the site: 402, on pace for 403±1.</p>
+    <img src="first-line/e-dec31.svg" alt="402 on pace for 403±1">
   </div>
   <div class="state">
-    <h2>4 · "<i>N</i> on pace for <i>F</i>", no margin (rare)</h2>
-    <p>When the margin rounds to 0, the "±" is left out. It never happened in 2026 (the least was ±1 on Dec 30). This picture forces it with past years that all agree.</p>
-    <img src="first-line/5-no-margin.svg" alt="on pace for, with no margin">
+    <h2>Forecast · a margin under 0.5 (rare)</h2>
+    <p>The margin is printed as the site prints it: whole when it rounds to 1 or more, else with a decimal (or ±0). It never fell under 1 in 2022–2026; this picture forces it with past years that all but agree.</p>
+    <img src="first-line/f-small-margin.svg" alt="on pace for, with a margin of 0.5">
   </div>
 </div>
 </body>
