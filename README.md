@@ -97,7 +97,7 @@ The `/definition` page explains the counting rules behind the screening totals. 
 
 ### Sparse mode
 
-When the year has fewer than 5 logged films, the masthead and stats row render as usual but the charts grid, every chart and table section, and the Format and Price column footnotes are hidden. In their place, a short note says the charts will appear once more films are logged, so the page stays presentable early in the year.
+When the year has fewer than 5 logged films, the masthead, stats row, and log table render as usual but the other chart and table sections are hidden. In their place, a short note says more charts will appear once more films are logged, so the page stays presentable early in the year.
 
 ## Design
 

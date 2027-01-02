@@ -1538,23 +1538,18 @@ td .rating-badge { display: flex; margin: 3px 0; }
   text-decoration: underline;
   text-underline-offset: 0.14em;
 }
-/* The note in place of the charts: a chart's title and red tab at 1.25 times
-   the size, the tab and the gap under it in ems to follow the text. */
+/* The note in place of the charts: a chart title's type, centered in an
+   outline as wide as the page, the same line as the log's filter boxes. */
 .sparse-note {
-  font-size: 1.5625rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.25;
   letter-spacing: -0.005em;
+  text-align: center;
   text-wrap: balance;
-  padding: 10px 0 0.2em;
-}
-.sparse-note::before {
-  content: '';
-  display: block;
-  width: 1.9em;
-  height: 0.25em;
-  background: var(--accent);
-  margin-bottom: 0.45em;
+  color: var(--text-dimmer);
+  border: 1px solid var(--border-strong);
+  padding: 60px 20px;
 }
 
 /* FILTER ROW */
@@ -3859,19 +3854,425 @@ if (previousStats) {
   });
 }
 
+// ====== FILM TABLE ======
+// Set up ahead of the charts, as a year too short for them still shows its
+// log. Otherwise it is drawn last, after everything above it on the page.
+let currentSort = { col: 'date', dir: 'desc' };
+const activeFilters = {};
+
+const filterableKeys = ['date', 'year', 'rating', 'format', 'venue', 'series'];
+const columns = [
+  { key:'date', label:'Date', w:'7.75%' },
+  { key:'title', label:'Title', w:'23.25%' },
+  { key:'year', label:'Year', w:'7.5%' },
+  { key:'runtime', label:'Length', w:'6.25%' },
+  { key:'rating', label:'Rating', w:'7.5%' },
+  { key:'format', label:'Format', note:['dcp', 'DCP includes other digital'], w:'10%' },
+  { key:'price', label:'Price', note:['price', 'Excludes membership fees'], w:'7.5%' },
+  { key:'venue', label:'Venue', w:'7.75%' },
+  { key:'series', label:'Series', w:'22.5%' }
+];
+
+// Articles that lead titles here (English, French, Italian, Spanish; "il" was
+// added ahead of its first logged title),
+// ignored when sorting titles and series. Curated rather than generic:
+// lookalikes that lead titles here as non-articles ("die" in Die Hard, "i" in
+// I Saw the TV Glow) must stay out of the list. The "la" entry skips a doubled
+// "La La …" opening (La La Land), where La is a sung syllable, not an article.
+const LEADING_ARTICLE_RE = /^(?:(?:the|an|a|les|le|la(?!\s+la\b)|los|el|un|il)\s+|l[’'])/;
+
+function getFilterOptions(key) {
+  let vals;
+  if (key === 'date') {
+    vals = [...new Set(FILMS.map(f => { const d = new Date(f.date+'T12:00:00'); return d.toLocaleString('en-US',{month:'short'}); }))];
+  } else if (key === 'year') {
+    const decades = [...new Set(FILMS.flatMap(f => filmYears(f).map(y => Math.floor(y/10)*10)))];
+    vals = decades.sort((a,b) => a-b).map(d => d+'s');
+  } else if (key === 'series') {
+    vals = [...new Set(FILMS.map(f => f[key] != null ? String(f[key]) : ''))].filter(Boolean).sort((a,b) => normalizeTableSortText(a).localeCompare(normalizeTableSortText(b)));
+  } else {
+    vals = [...new Set(FILMS.map(f => f[key] != null ? String(f[key]) : ''))].filter(Boolean).sort((a,b) => {
+      const na = Number(a), nb = Number(b);
+      return (!isNaN(na) && !isNaN(nb)) ? na - nb : a.localeCompare(b);
+    });
+    if (key === 'rating' && FILMS.some(f => f.rating == null)) vals.push('N/A');
+  }
+  return vals;
+}
+
+function matchesFilter(f, key, val) {
+  if (key === 'date') {
+    const month = new Date(f.date+'T12:00:00').toLocaleString('en-US',{month:'short'});
+    return month === val;
+  }
+  if (key === 'year') {
+    return filmYears(f).some(y => Math.floor(y/10)*10+'s' === val);
+  }
+  if (key === 'rating' && val === 'N/A') return f.rating == null;
+  return String(f[key] ?? '') === val;
+}
+
+function normalizeTitleSearchText(text) {
+  return String(text)
+    .replace(/'/g, '’')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g,'')
+    .toLowerCase();
+}
+
+function normalizeTableSortText(text) {
+  // Sort key for the table's title and series columns and the series filter
+  // menu. A recorded English title decides a bilingual row's position.
+  // Articles must strip before diacritics fold: folding first would turn the
+  // non-article "À" of "À nos amours" into a strippable "a".
+  const { primary, english } = splitTitleParts(text);
+  return (english ?? primary)
+    .toLowerCase()
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .replace(LEADING_ARTICLE_RE, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function getFilteredTableFilms() {
+  let filtered = [...FILMS];
+  for (const [key, val] of Object.entries(activeFilters)) {
+    if (key === '_titleSearch') continue;
+    if (key === '_rewatchOnly') continue;
+    if (val) filtered = filtered.filter(f => matchesFilter(f, key, val));
+  }
+  if (activeFilters._rewatchOnly) {
+    filtered = filtered.filter(f => f.rewatch);
+  }
+  if (activeFilters._titleSearch) {
+    const q = normalizeTitleSearchText(activeFilters._titleSearch);
+    // Match each half of a bilingual title on its own so the " || " separator
+    // is never searchable text.
+    filtered = filtered.filter(f => {
+      const { primary, english } = splitTitleParts(f.title);
+      return normalizeTitleSearchText(primary).includes(q)
+        || (english != null && normalizeTitleSearchText(english).includes(q));
+    });
+  }
+
+  filtered.forEach((f,i) => f._idx = i);
+  filtered.sort((a,b) => {
+    let va = a[currentSort.col], vb = b[currentSort.col];
+    if (currentSort.col === 'year') {
+      // Shorts programs sort by their oldest year ascending, newest descending.
+      va = currentSort.dir === 'asc' ? minFilmYear(a) : maxFilmYear(a);
+      vb = currentSort.dir === 'asc' ? minFilmYear(b) : maxFilmYear(b);
+    }
+    if (currentSort.col === 'rating') {
+      if (va == null && vb != null) return 1;
+      if (va != null && vb == null) return -1;
+      if (va == null && vb == null) return 0;
+    }
+    if (va == null) va = '';
+    if (vb == null) vb = '';
+    if (currentSort.col === 'title' || currentSort.col === 'series') {
+      va = normalizeTableSortText(va);
+      vb = normalizeTableSortText(vb);
+    }
+    if (typeof va === 'string') va = va.toLowerCase();
+    if (typeof vb === 'string') vb = vb.toLowerCase();
+    if (va < vb) return currentSort.dir === 'asc' ? -1 : 1;
+    if (va > vb) return currentSort.dir === 'asc' ? 1 : -1;
+    return currentSort.dir === 'asc' ? a._idx - b._idx : b._idx - a._idx;
+  });
+
+  return filtered;
+}
+
+function renderTableBody() {
+  const filtered = getFilteredTableFilms();
+  document.getElementById('table-body').innerHTML = filtered.map(f => {
+    const rClass = f.rating != null ? 'rating-' + f.rating : 'rating-unrated';
+    const dateStr = new Date(f.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    // Foreign tickets display their original local price; f.price stays the
+    // parser-converted USD value, so sorting and totals remain in one currency.
+    const priceStr = f.currency
+      ? new Intl.NumberFormat('en-US', { style: 'currency', currency: f.currency, minimumFractionDigits: f.priceOriginal % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(f.priceOriginal)
+      : f.price === 0 ? '—' : `$${f.price % 1 === 0 ? f.price : f.price.toFixed(2)}`;
+    return `<tr>
+      <td><span style="font-family:'Dashboard Sans',sans-serif;font-size:1rem;color:var(--text-dim)">${dateStr}</span></td>
+      <td style="line-height:1.3">${(() => {
+        const badge = '<span class="rewatch-badge" title="Rewatch" aria-label="Rewatch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/><polyline points="21 3 21 8 16 8"/><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><polyline points="3 21 3 16 8 16"/></svg></span>';
+        const { primary, english } = splitTitleParts(f.title);
+        if (!f.rewatch) return `<span class="title-cell">${escapeHtml(primary)}${english ? englishTitleJoin(escapeHtml(english)) : ''}</span>`;
+        const last = english ?? primary;
+        const i = last.lastIndexOf(' ');
+        const head = i >= 0 ? escapeHtml(last.slice(0, i + 1)) : '';
+        const tailHtml = `${head}<span class="title-tail-nowrap">${escapeHtml(i >= 0 ? last.slice(i + 1) : last)}${badge}</span>`;
+        return `<span class="title-cell">${english ? escapeHtml(primary) + englishTitleJoin(tailHtml) : tailHtml}</span>`;
+      })()}</td>
+      <td style="font-family:'Dashboard Sans',sans-serif;font-size:1rem;color:var(--text-dim);line-height:1.3">${filmYears(f).join('<br>')}</td>
+      <td style="font-family:'Dashboard Sans',sans-serif;font-size:1rem;color:var(--text-dim)">${escapeHtml(f.runtime)}</td>
+      <td><span class="rating-badge ${escapeHtml(rClass)}">${f.rating != null ? escapeHtml(f.rating) : '<span class="em-narrow">—</span>'}</span></td>
+      <td><span class="format-tag">${escapeHtml(f.format)}</span></td>
+      <td><span class="price-cell">${priceStr}</span></td>
+      <td style="font-family:'Dashboard Sans',sans-serif;font-size:1rem;color:var(--text-dim)">${escapeHtml(f.venue)}</td>
+      <td style="font-family:'Dashboard Sans',sans-serif;font-size:1rem;color:var(--text-dim);line-height:1.3">${f.series ? escapeHtml(f.series) : '\u2014'}</td>
+    </tr>`;
+  }).join('');
+
+  syncTableLayout(document.querySelector('#sec-log .film-table-shell'));
+}
+
+// Column widths live on <col> elements, repeated in the header table and the
+// body table so the two lay out identically.
+function setTableColumns(sectionId, cols) {
+  const html = cols.map(c => `<col style="width:${c.w}">`).join('');
+  document.querySelectorAll(`#${sectionId} colgroup`).forEach(cg => { cg.innerHTML = html; });
+}
+
+// Ties a shell's header to its body scroller: the scroller learns the header
+// height (its rows start below it, and the scroll cue's hit target spans it),
+// a body that fits its viewport gives up vertical scrolling so a swipe over it
+// pans the page instead of stalling, and the header then takes the scroller's
+// inner width so the columns line up when a scrollbar takes space.
+function syncTableLayout(shell) {
+  const head = shell?.querySelector('.film-table-head');
+  const scroll = shell?.querySelector('.film-table-scroll');
+  if (!head || !scroll) return;
+  shell.style.setProperty('--table-head-height', head.offsetHeight + 'px');
+  shell.style.setProperty('--cue-hit-height', head.offsetHeight + 'px');
+  const needsScroll = scroll.scrollHeight > scroll.clientHeight + 1;
+  scroll.style.overflowY = needsScroll ? 'auto' : 'hidden';
+  scroll.style.overscrollBehaviorY = needsScroll ? 'auto' : 'none';
+  scroll.style.touchAction = needsScroll ? 'pan-x pan-y' : 'pan-x';
+  shell.style.setProperty('--table-head-width', scroll.clientWidth + 'px');
+}
+function syncTableLayouts() {
+  document.querySelectorAll('.film-table-shell').forEach(syncTableLayout);
+}
+
+function sortArrowHtml(dir) {
+  return `<span class="sort-arrow"><svg xmlns="http://www.w3.org/2000/svg" width="11" height="7" viewBox="0 0 8 5"${dir === 'asc' ? ' style="transform:rotate(180deg)"' : ''}><path d="M0 0l4 5 4-5z" fill="currentColor"/></svg></span>`;
+}
+
+const TABLE_SCROLL_CUE_DISMISS_PX = 32;
+function updateTableScrollIndicators() {
+  document.querySelectorAll('.film-table-shell').forEach(shell => {
+    const wrap = shell.querySelector('.film-table-wrap');
+    if (!wrap) return;
+    const maxScrollLeft = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
+    const canScrollX = maxScrollLeft > 1;
+    const atStart = wrap.scrollLeft <= 1;
+    const atEnd = wrap.scrollLeft >= maxScrollLeft - 1;
+
+    shell.classList.toggle('scroll-x-overflow', canScrollX);
+    shell.classList.toggle('scroll-x-left', canScrollX && !atStart);
+    shell.classList.toggle('scroll-x-right', canScrollX && !atEnd);
+    if (!canScrollX) shell.classList.remove('scroll-x-dismissed');
+  });
+}
+
+function renderTable() {
+  document.querySelectorAll('body > .col-filter-menu').forEach(m => m.remove());
+  setTableColumns('sec-log', columns);
+  document.getElementById('table-head').innerHTML = '<tr>' + columns.map(c => {
+    const sortArrow = currentSort.col===c.key ? sortArrowHtml(currentSort.dir) : '';
+    if (c.key === 'title') {
+      return `<th data-col="${c.key}">
+        <span class="table-title-header">
+          <span class="table-title-sort">${c.label}${sortArrow}</span>
+          <span class="table-rewatch-filter">
+            <label class="switch-toggle">
+              <input type="checkbox" id="table-rewatch-only" aria-label="Show rewatches only"${activeFilters._rewatchOnly ? ' checked' : ''}>
+              <span class="switch-slider"></span>
+            </label>
+            <span class="switch-label-text">Rewatches only</span>
+          </span>
+        </span>
+      </th>`;
+    }
+    return `<th data-col="${c.key}">${c.label}${c.note ? footnoteMark(...c.note) : ''}${sortArrow}</th>`;
+  }).join('') + '</tr>';
+
+  const filterRow = '<tr class="filter-row-tr">' + columns.map(c => {
+    if (c.key === 'title') {
+      const curVal = activeFilters._titleSearch || '';
+      return `<td><input type="text" class="col-search${curVal ? ' active' : ''}" data-filter-col="title" placeholder="Search\u2026" value="${escapeHtml(curVal)}"></td>`;
+    }
+    const filterable = filterableKeys.includes(c.key);
+    if (!filterable) return '<td></td>';
+    const options = getFilterOptions(c.key);
+    const curVal = activeFilters[c.key] || '';
+    const noUp = c.key === 'year' ? ' no-uppercase' : '';
+    return `<td><div class="col-filter-wrap" data-filter-col="${c.key}">
+      <button type="button" class="col-filter${curVal ? ' active' : ''}${noUp}" aria-haspopup="listbox" aria-expanded="false">${escapeHtml(curVal || 'All')}</button>
+      <ul class="col-filter-menu" role="listbox" data-filter-col="${c.key}" hidden>
+        <li role="option" data-value=""${!curVal ? ' class="selected"' : ''}>All</li>
+        ${options.map(v => `<li role="option" data-value="${escapeHtml(v)}"${v === curVal ? ' class="selected"' : ''}>${escapeHtml(v)}</li>`).join('')}
+      </ul>
+    </div></td>`;
+  }).join('') + '</tr>';
+
+  document.getElementById('table-head').innerHTML += filterRow;
+  renderTableBody();
+
+  document.querySelectorAll('#table-head th').forEach(th => {
+    th.addEventListener('click', e => {
+      if (e.target.closest('.col-filter-wrap')) return;
+      if (e.target.closest('.table-rewatch-filter')) return;
+      const col = th.dataset.col;
+      if (currentSort.col === col) currentSort.dir = currentSort.dir === 'asc' ? 'desc' : 'asc';
+      else { currentSort.col = col; currentSort.dir = 'asc'; }
+      renderTable();
+    });
+  });
+
+  const rewatchOnlyWrap = document.querySelector('.table-rewatch-filter');
+  const rewatchOnlyToggle = document.getElementById('table-rewatch-only');
+  if (rewatchOnlyWrap) {
+    rewatchOnlyWrap.addEventListener('click', e => e.stopPropagation());
+  }
+  if (rewatchOnlyToggle) {
+    rewatchOnlyToggle.addEventListener('change', e => {
+      activeFilters._rewatchOnly = e.target.checked;
+      renderTableBody();
+    });
+  }
+
+  document.querySelectorAll('.col-filter-wrap').forEach(wrap => {
+    const btn = wrap.querySelector('.col-filter');
+    const menu = wrap.querySelector('.col-filter-menu');
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const willOpen = btn.getAttribute('aria-expanded') !== 'true';
+      closeAllColFilters();
+      if (willOpen) {
+        btn.setAttribute('aria-expanded', 'true');
+        if (menu.parentElement !== document.body) document.body.appendChild(menu);
+        menu.hidden = false;
+        const r = btn.getBoundingClientRect();
+        const menuOutset = 4; // menu overhangs the button; li padding re-aligns the text
+        const menuLeft = r.left - menuOutset;
+        // Fixed positioning: the menu keeps its natural width and any part
+        // that exceeds the viewport clips harmlessly instead of widening the
+        // document. Series alone is capped at the table's right edge.
+        menu.style.position = 'fixed';
+        menu.style.top = (r.bottom + 2) + 'px';
+        menu.style.left = menuLeft + 'px';
+        menu.style.width = 'max-content';
+        menu.style.minWidth = (r.width + 2 * menuOutset) + 'px';
+        if (menu.dataset.filterCol === 'series') {
+          const wrapRect = btn.closest('.film-table-wrap').getBoundingClientRect();
+          menu.style.maxWidth = Math.max(60, wrapRect.right - menuLeft) + 'px';
+        } else {
+          menu.style.maxWidth = '';
+        }
+        const available = window.innerHeight - r.bottom - 12;
+        menu.style.maxHeight = Math.max(120, Math.min(260, available)) + 'px';
+      }
+    });
+    menu.querySelectorAll('li').forEach(li => {
+      li.addEventListener('click', e => {
+        e.stopPropagation();
+        activeFilters[wrap.dataset.filterCol] = li.dataset.value;
+        renderTable();
+      });
+    });
+  });
+
+  const searchInput = document.querySelector('input.col-search');
+  if (searchInput) {
+    let composing = false;
+    searchInput.addEventListener('compositionstart', () => { composing = true; });
+    searchInput.addEventListener('compositionend', e => {
+      composing = false;
+      activeFilters._titleSearch = e.target.value;
+      renderTable();
+      const inp = document.querySelector('input.col-search');
+      if (inp) { inp.focus(); inp.selectionStart = inp.selectionEnd = inp.value.length; }
+    });
+    searchInput.addEventListener('input', e => {
+      if (composing) return;
+      activeFilters._titleSearch = e.target.value;
+      renderTable();
+      const inp = document.querySelector('input.col-search');
+      if (inp) { inp.focus(); inp.selectionStart = inp.selectionEnd = inp.value.length; }
+    });
+  }
+
+  requestAnimationFrame(updateTableScrollIndicators);
+}
+
+function closeAllColFilters() {
+  document.querySelectorAll('.col-filter[aria-expanded="true"]').forEach(b => {
+    b.setAttribute('aria-expanded', 'false');
+  });
+  document.querySelectorAll('.col-filter-menu').forEach(m => { m.hidden = true; });
+}
+document.addEventListener('click', closeAllColFilters);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAllColFilters(); });
+// Open menus are position: fixed, so page scroll would detach them from
+// their buttons; close instead (the table wrap already does the same).
+window.addEventListener('scroll', closeAllColFilters, { passive: true });
+document.fonts?.ready.then(syncTableLayouts);
+let tableGlassResizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(tableGlassResizeTimer);
+  tableGlassResizeTimer = setTimeout(() => {
+    syncTableLayouts();
+    updateTableScrollIndicators();
+  }, 120);
+});
+document.querySelectorAll('.film-table-wrap').forEach(el => {
+  el.addEventListener('scroll', () => {
+    closeAllColFilters();
+    if (el.scrollLeft >= TABLE_SCROLL_CUE_DISMISS_PX) el.closest('.film-table-shell')?.classList.add('scroll-x-dismissed');
+    updateTableScrollIndicators();
+  });
+});
+
+// Wheeling over the layered header scrolls the rows beneath it, as it did
+// while the header sat inside the scroller; the page takes over once the rows
+// have no further to go that way. Sideways wheeling already reaches the wrap.
+document.querySelectorAll('.film-table-shell').forEach(shell => {
+  const head = shell.querySelector('.film-table-head');
+  const scroll = shell.querySelector('.film-table-scroll');
+  if (!head || !scroll) return;
+  head.addEventListener('wheel', e => {
+    if (e.ctrlKey || !e.deltaY) return;
+    const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    const room = delta > 0 ? scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop : scroll.scrollTop;
+    if (room <= 1 || scroll.style.overflowY === 'hidden') return;
+    e.preventDefault();
+    scroll.scrollTop += delta;
+  }, { passive: false });
+});
+
+// Clicking the cue nudges the table right (~50% of the viewport); crossing the
+// dismiss threshold mid-scroll fades the cue out via the scroll listener above.
+document.querySelectorAll('.table-scroll-cue').forEach(cue => {
+  cue.addEventListener('click', () => {
+    const wrap = cue.closest('.film-table-shell')?.querySelector('.film-table-wrap');
+    if (!wrap) return;
+    const maxScrollLeft = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
+    const step = Math.max(TABLE_SCROLL_CUE_DISMISS_PX + 1, Math.round(wrap.clientWidth * 0.5));
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    wrap.scrollTo({ left: Math.min(maxScrollLeft, wrap.scrollLeft + step), behavior: prefersReduced ? 'auto' : 'smooth' });
+  });
+});
+
 // ====== SPARSE MODE (fewer than 5 films) ======
+// The log stands alone under a note: with nothing else to number or to jump
+// to, its number and the chart nav go.
 if (FILMS.length < 5) {
   document.querySelector('.charts-grid').style.display = 'none';
-  document.querySelectorAll('.section').forEach(el => el.style.display = 'none');
-  // The footer keeps only the spending note: the chart and table markers are
-  // claimed at render, which the return below skips. A final year will get
-  // no more screenings, so it makes no promise of charts.
+  document.getElementById('sec-series').style.display = 'none';
+  document.querySelector('#sec-log .chart-num').remove();
+  document.getElementById('chart-nav').remove();
+  // A final year will get no more screenings, so it makes no promise of charts.
   if (!isFinalYear) {
     const note = document.createElement('div');
     note.className = 'sparse-note';
-    note.textContent = 'Charts will appear once there are five screenings';
+    note.textContent = 'More charts will appear once there are five screenings';
     document.querySelector('.charts-grid').insertAdjacentElement('afterend', note);
   }
+  renderTable();
   return;
 }
 
@@ -7208,7 +7609,6 @@ if (document.fonts && document.fonts.ready) {
     layoutBarChart(venueChartEl);
     // The map's corner box is sized from its label's measured width.
     renderVenueMap(true);
-    syncTableLayouts();
     // The closure label wraps by measured width, so redo it in the real face.
     if (cumClosureSpan) renderCumulativeChart();
   });
@@ -7552,406 +7952,6 @@ document.addEventListener('touchstart', e => {
     tooltip.style.display = 'none';
     document.querySelectorAll('.heatmap-cell.tt-active').forEach(c => c.classList.remove('tt-active'));
   }
-});
-
-// ====== FILM TABLE ======
-let currentSort = { col: 'date', dir: 'desc' };
-const activeFilters = {};
-
-const filterableKeys = ['date', 'year', 'rating', 'format', 'venue', 'series'];
-const columns = [
-  { key:'date', label:'Date', w:'7.75%' },
-  { key:'title', label:'Title', w:'23.25%' },
-  { key:'year', label:'Year', w:'7.5%' },
-  { key:'runtime', label:'Length', w:'6.25%' },
-  { key:'rating', label:'Rating', w:'7.5%' },
-  { key:'format', label:'Format' + footnoteMark('dcp', 'DCP includes other digital'), w:'10%' },
-  { key:'price', label:'Price' + (IS_ALL_MODE ? '' : footnoteMark('price', 'Excludes membership fees')), w:'7.5%' },
-  { key:'venue', label:'Venue', w:'7.75%' },
-  { key:'series', label:'Series', w:'22.5%' }
-];
-
-// Articles that lead titles here (English, French, Italian, Spanish; "il" was
-// added ahead of its first logged title),
-// ignored when sorting titles and series. Curated rather than generic:
-// lookalikes that lead titles here as non-articles ("die" in Die Hard, "i" in
-// I Saw the TV Glow) must stay out of the list. The "la" entry skips a doubled
-// "La La …" opening (La La Land), where La is a sung syllable, not an article.
-const LEADING_ARTICLE_RE = /^(?:(?:the|an|a|les|le|la(?!\s+la\b)|los|el|un|il)\s+|l[’'])/;
-
-function getFilterOptions(key) {
-  let vals;
-  if (key === 'date') {
-    vals = [...new Set(FILMS.map(f => { const d = new Date(f.date+'T12:00:00'); return d.toLocaleString('en-US',{month:'short'}); }))];
-  } else if (key === 'year') {
-    const decades = [...new Set(FILMS.flatMap(f => filmYears(f).map(y => Math.floor(y/10)*10)))];
-    vals = decades.sort((a,b) => a-b).map(d => d+'s');
-  } else if (key === 'series') {
-    vals = [...new Set(FILMS.map(f => f[key] != null ? String(f[key]) : ''))].filter(Boolean).sort((a,b) => normalizeTableSortText(a).localeCompare(normalizeTableSortText(b)));
-  } else {
-    vals = [...new Set(FILMS.map(f => f[key] != null ? String(f[key]) : ''))].filter(Boolean).sort((a,b) => {
-      const na = Number(a), nb = Number(b);
-      return (!isNaN(na) && !isNaN(nb)) ? na - nb : a.localeCompare(b);
-    });
-    if (key === 'rating' && FILMS.some(f => f.rating == null)) vals.push('N/A');
-  }
-  return vals;
-}
-
-function matchesFilter(f, key, val) {
-  if (key === 'date') {
-    const month = new Date(f.date+'T12:00:00').toLocaleString('en-US',{month:'short'});
-    return month === val;
-  }
-  if (key === 'year') {
-    return filmYears(f).some(y => Math.floor(y/10)*10+'s' === val);
-  }
-  if (key === 'rating' && val === 'N/A') return f.rating == null;
-  return String(f[key] ?? '') === val;
-}
-
-function normalizeTitleSearchText(text) {
-  return String(text)
-    .replace(/'/g, '’')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g,'')
-    .toLowerCase();
-}
-
-function normalizeTableSortText(text) {
-  // Sort key for the table's title and series columns and the series filter
-  // menu. A recorded English title decides a bilingual row's position.
-  // Articles must strip before diacritics fold: folding first would turn the
-  // non-article "À" of "À nos amours" into a strippable "a".
-  const { primary, english } = splitTitleParts(text);
-  return (english ?? primary)
-    .toLowerCase()
-    .replace(/^[^\p{L}\p{N}]+/u, '')
-    .replace(LEADING_ARTICLE_RE, '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-}
-
-function getFilteredTableFilms() {
-  let filtered = [...FILMS];
-  for (const [key, val] of Object.entries(activeFilters)) {
-    if (key === '_titleSearch') continue;
-    if (key === '_rewatchOnly') continue;
-    if (val) filtered = filtered.filter(f => matchesFilter(f, key, val));
-  }
-  if (activeFilters._rewatchOnly) {
-    filtered = filtered.filter(f => f.rewatch);
-  }
-  if (activeFilters._titleSearch) {
-    const q = normalizeTitleSearchText(activeFilters._titleSearch);
-    // Match each half of a bilingual title on its own so the " || " separator
-    // is never searchable text.
-    filtered = filtered.filter(f => {
-      const { primary, english } = splitTitleParts(f.title);
-      return normalizeTitleSearchText(primary).includes(q)
-        || (english != null && normalizeTitleSearchText(english).includes(q));
-    });
-  }
-
-  filtered.forEach((f,i) => f._idx = i);
-  filtered.sort((a,b) => {
-    let va = a[currentSort.col], vb = b[currentSort.col];
-    if (currentSort.col === 'year') {
-      // Shorts programs sort by their oldest year ascending, newest descending.
-      va = currentSort.dir === 'asc' ? minFilmYear(a) : maxFilmYear(a);
-      vb = currentSort.dir === 'asc' ? minFilmYear(b) : maxFilmYear(b);
-    }
-    if (currentSort.col === 'rating') {
-      if (va == null && vb != null) return 1;
-      if (va != null && vb == null) return -1;
-      if (va == null && vb == null) return 0;
-    }
-    if (va == null) va = '';
-    if (vb == null) vb = '';
-    if (currentSort.col === 'title' || currentSort.col === 'series') {
-      va = normalizeTableSortText(va);
-      vb = normalizeTableSortText(vb);
-    }
-    if (typeof va === 'string') va = va.toLowerCase();
-    if (typeof vb === 'string') vb = vb.toLowerCase();
-    if (va < vb) return currentSort.dir === 'asc' ? -1 : 1;
-    if (va > vb) return currentSort.dir === 'asc' ? 1 : -1;
-    return currentSort.dir === 'asc' ? a._idx - b._idx : b._idx - a._idx;
-  });
-
-  return filtered;
-}
-
-function renderTableBody() {
-  const filtered = getFilteredTableFilms();
-  document.getElementById('table-body').innerHTML = filtered.map(f => {
-    const rClass = f.rating != null ? 'rating-' + f.rating : 'rating-unrated';
-    const dateStr = new Date(f.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
-    // Foreign tickets display their original local price; f.price stays the
-    // parser-converted USD value, so sorting and totals remain in one currency.
-    const priceStr = f.currency
-      ? new Intl.NumberFormat('en-US', { style: 'currency', currency: f.currency, minimumFractionDigits: f.priceOriginal % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(f.priceOriginal)
-      : f.price === 0 ? '—' : `$${f.price % 1 === 0 ? f.price : f.price.toFixed(2)}`;
-    return `<tr>
-      <td><span style="font-family:'Dashboard Sans',sans-serif;font-size:1rem;color:var(--text-dim)">${dateStr}</span></td>
-      <td style="line-height:1.3">${(() => {
-        const badge = '<span class="rewatch-badge" title="Rewatch" aria-label="Rewatch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/><polyline points="21 3 21 8 16 8"/><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><polyline points="3 21 3 16 8 16"/></svg></span>';
-        const { primary, english } = splitTitleParts(f.title);
-        if (!f.rewatch) return `<span class="title-cell">${escapeHtml(primary)}${english ? englishTitleJoin(escapeHtml(english)) : ''}</span>`;
-        const last = english ?? primary;
-        const i = last.lastIndexOf(' ');
-        const head = i >= 0 ? escapeHtml(last.slice(0, i + 1)) : '';
-        const tailHtml = `${head}<span class="title-tail-nowrap">${escapeHtml(i >= 0 ? last.slice(i + 1) : last)}${badge}</span>`;
-        return `<span class="title-cell">${english ? escapeHtml(primary) + englishTitleJoin(tailHtml) : tailHtml}</span>`;
-      })()}</td>
-      <td style="font-family:'Dashboard Sans',sans-serif;font-size:1rem;color:var(--text-dim);line-height:1.3">${filmYears(f).join('<br>')}</td>
-      <td style="font-family:'Dashboard Sans',sans-serif;font-size:1rem;color:var(--text-dim)">${escapeHtml(f.runtime)}</td>
-      <td><span class="rating-badge ${escapeHtml(rClass)}">${f.rating != null ? escapeHtml(f.rating) : '<span class="em-narrow">—</span>'}</span></td>
-      <td><span class="format-tag">${escapeHtml(f.format)}</span></td>
-      <td><span class="price-cell">${priceStr}</span></td>
-      <td style="font-family:'Dashboard Sans',sans-serif;font-size:1rem;color:var(--text-dim)">${escapeHtml(f.venue)}</td>
-      <td style="font-family:'Dashboard Sans',sans-serif;font-size:1rem;color:var(--text-dim);line-height:1.3">${f.series ? escapeHtml(f.series) : '\u2014'}</td>
-    </tr>`;
-  }).join('');
-
-  syncTableLayout(document.querySelector('#sec-log .film-table-shell'));
-}
-
-// Column widths live on <col> elements, repeated in the header table and the
-// body table so the two lay out identically.
-function setTableColumns(sectionId, cols) {
-  const html = cols.map(c => `<col style="width:${c.w}">`).join('');
-  document.querySelectorAll(`#${sectionId} colgroup`).forEach(cg => { cg.innerHTML = html; });
-}
-
-// Ties a shell's header to its body scroller: the scroller learns the header
-// height (its rows start below it, and the scroll cue's hit target spans it),
-// a body that fits its viewport gives up vertical scrolling so a swipe over it
-// pans the page instead of stalling, and the header then takes the scroller's
-// inner width so the columns line up when a scrollbar takes space.
-function syncTableLayout(shell) {
-  const head = shell?.querySelector('.film-table-head');
-  const scroll = shell?.querySelector('.film-table-scroll');
-  if (!head || !scroll) return;
-  shell.style.setProperty('--table-head-height', head.offsetHeight + 'px');
-  shell.style.setProperty('--cue-hit-height', head.offsetHeight + 'px');
-  const needsScroll = scroll.scrollHeight > scroll.clientHeight + 1;
-  scroll.style.overflowY = needsScroll ? 'auto' : 'hidden';
-  scroll.style.overscrollBehaviorY = needsScroll ? 'auto' : 'none';
-  scroll.style.touchAction = needsScroll ? 'pan-x pan-y' : 'pan-x';
-  shell.style.setProperty('--table-head-width', scroll.clientWidth + 'px');
-}
-function syncTableLayouts() {
-  document.querySelectorAll('.film-table-shell').forEach(syncTableLayout);
-}
-
-function sortArrowHtml(dir) {
-  return `<span class="sort-arrow"><svg xmlns="http://www.w3.org/2000/svg" width="11" height="7" viewBox="0 0 8 5"${dir === 'asc' ? ' style="transform:rotate(180deg)"' : ''}><path d="M0 0l4 5 4-5z" fill="currentColor"/></svg></span>`;
-}
-
-const TABLE_SCROLL_CUE_DISMISS_PX = 32;
-function updateTableScrollIndicators() {
-  document.querySelectorAll('.film-table-shell').forEach(shell => {
-    const wrap = shell.querySelector('.film-table-wrap');
-    if (!wrap) return;
-    const maxScrollLeft = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
-    const canScrollX = maxScrollLeft > 1;
-    const atStart = wrap.scrollLeft <= 1;
-    const atEnd = wrap.scrollLeft >= maxScrollLeft - 1;
-
-    shell.classList.toggle('scroll-x-overflow', canScrollX);
-    shell.classList.toggle('scroll-x-left', canScrollX && !atStart);
-    shell.classList.toggle('scroll-x-right', canScrollX && !atEnd);
-    if (!canScrollX) shell.classList.remove('scroll-x-dismissed');
-  });
-}
-
-function renderTable() {
-  document.querySelectorAll('body > .col-filter-menu').forEach(m => m.remove());
-  setTableColumns('sec-log', columns);
-  document.getElementById('table-head').innerHTML = '<tr>' + columns.map(c => {
-    const sortArrow = currentSort.col===c.key ? sortArrowHtml(currentSort.dir) : '';
-    if (c.key === 'title') {
-      return `<th data-col="${c.key}">
-        <span class="table-title-header">
-          <span class="table-title-sort">${c.label}${sortArrow}</span>
-          <span class="table-rewatch-filter">
-            <label class="switch-toggle">
-              <input type="checkbox" id="table-rewatch-only" aria-label="Show rewatches only"${activeFilters._rewatchOnly ? ' checked' : ''}>
-              <span class="switch-slider"></span>
-            </label>
-            <span class="switch-label-text">Rewatches only</span>
-          </span>
-        </span>
-      </th>`;
-    }
-    return `<th data-col="${c.key}">${c.label}${sortArrow}</th>`;
-  }).join('') + '</tr>';
-
-  const filterRow = '<tr class="filter-row-tr">' + columns.map(c => {
-    if (c.key === 'title') {
-      const curVal = activeFilters._titleSearch || '';
-      return `<td><input type="text" class="col-search${curVal ? ' active' : ''}" data-filter-col="title" placeholder="Search\u2026" value="${escapeHtml(curVal)}"></td>`;
-    }
-    const filterable = filterableKeys.includes(c.key);
-    if (!filterable) return '<td></td>';
-    const options = getFilterOptions(c.key);
-    const curVal = activeFilters[c.key] || '';
-    const noUp = c.key === 'year' ? ' no-uppercase' : '';
-    return `<td><div class="col-filter-wrap" data-filter-col="${c.key}">
-      <button type="button" class="col-filter${curVal ? ' active' : ''}${noUp}" aria-haspopup="listbox" aria-expanded="false">${escapeHtml(curVal || 'All')}</button>
-      <ul class="col-filter-menu" role="listbox" data-filter-col="${c.key}" hidden>
-        <li role="option" data-value=""${!curVal ? ' class="selected"' : ''}>All</li>
-        ${options.map(v => `<li role="option" data-value="${escapeHtml(v)}"${v === curVal ? ' class="selected"' : ''}>${escapeHtml(v)}</li>`).join('')}
-      </ul>
-    </div></td>`;
-  }).join('') + '</tr>';
-
-  document.getElementById('table-head').innerHTML += filterRow;
-  renderTableBody();
-
-  document.querySelectorAll('#table-head th').forEach(th => {
-    th.addEventListener('click', e => {
-      if (e.target.closest('.col-filter-wrap')) return;
-      if (e.target.closest('.table-rewatch-filter')) return;
-      const col = th.dataset.col;
-      if (currentSort.col === col) currentSort.dir = currentSort.dir === 'asc' ? 'desc' : 'asc';
-      else { currentSort.col = col; currentSort.dir = 'asc'; }
-      renderTable();
-    });
-  });
-
-  const rewatchOnlyWrap = document.querySelector('.table-rewatch-filter');
-  const rewatchOnlyToggle = document.getElementById('table-rewatch-only');
-  if (rewatchOnlyWrap) {
-    rewatchOnlyWrap.addEventListener('click', e => e.stopPropagation());
-  }
-  if (rewatchOnlyToggle) {
-    rewatchOnlyToggle.addEventListener('change', e => {
-      activeFilters._rewatchOnly = e.target.checked;
-      renderTableBody();
-    });
-  }
-
-  document.querySelectorAll('.col-filter-wrap').forEach(wrap => {
-    const btn = wrap.querySelector('.col-filter');
-    const menu = wrap.querySelector('.col-filter-menu');
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      const willOpen = btn.getAttribute('aria-expanded') !== 'true';
-      closeAllColFilters();
-      if (willOpen) {
-        btn.setAttribute('aria-expanded', 'true');
-        if (menu.parentElement !== document.body) document.body.appendChild(menu);
-        menu.hidden = false;
-        const r = btn.getBoundingClientRect();
-        const menuOutset = 4; // menu overhangs the button; li padding re-aligns the text
-        const menuLeft = r.left - menuOutset;
-        // Fixed positioning: the menu keeps its natural width and any part
-        // that exceeds the viewport clips harmlessly instead of widening the
-        // document. Series alone is capped at the table's right edge.
-        menu.style.position = 'fixed';
-        menu.style.top = (r.bottom + 2) + 'px';
-        menu.style.left = menuLeft + 'px';
-        menu.style.width = 'max-content';
-        menu.style.minWidth = (r.width + 2 * menuOutset) + 'px';
-        if (menu.dataset.filterCol === 'series') {
-          const wrapRect = btn.closest('.film-table-wrap').getBoundingClientRect();
-          menu.style.maxWidth = Math.max(60, wrapRect.right - menuLeft) + 'px';
-        } else {
-          menu.style.maxWidth = '';
-        }
-        const available = window.innerHeight - r.bottom - 12;
-        menu.style.maxHeight = Math.max(120, Math.min(260, available)) + 'px';
-      }
-    });
-    menu.querySelectorAll('li').forEach(li => {
-      li.addEventListener('click', e => {
-        e.stopPropagation();
-        activeFilters[wrap.dataset.filterCol] = li.dataset.value;
-        renderTable();
-      });
-    });
-  });
-
-  const searchInput = document.querySelector('input.col-search');
-  if (searchInput) {
-    let composing = false;
-    searchInput.addEventListener('compositionstart', () => { composing = true; });
-    searchInput.addEventListener('compositionend', e => {
-      composing = false;
-      activeFilters._titleSearch = e.target.value;
-      renderTable();
-      const inp = document.querySelector('input.col-search');
-      if (inp) { inp.focus(); inp.selectionStart = inp.selectionEnd = inp.value.length; }
-    });
-    searchInput.addEventListener('input', e => {
-      if (composing) return;
-      activeFilters._titleSearch = e.target.value;
-      renderTable();
-      const inp = document.querySelector('input.col-search');
-      if (inp) { inp.focus(); inp.selectionStart = inp.selectionEnd = inp.value.length; }
-    });
-  }
-
-  requestAnimationFrame(updateTableScrollIndicators);
-}
-
-function closeAllColFilters() {
-  document.querySelectorAll('.col-filter[aria-expanded="true"]').forEach(b => {
-    b.setAttribute('aria-expanded', 'false');
-  });
-  document.querySelectorAll('.col-filter-menu').forEach(m => { m.hidden = true; });
-}
-document.addEventListener('click', closeAllColFilters);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAllColFilters(); });
-// Open menus are position: fixed, so page scroll would detach them from
-// their buttons; close instead (the table wrap already does the same).
-window.addEventListener('scroll', closeAllColFilters, { passive: true });
-let tableGlassResizeTimer;
-window.addEventListener('resize', () => {
-  clearTimeout(tableGlassResizeTimer);
-  tableGlassResizeTimer = setTimeout(() => {
-    syncTableLayouts();
-    updateTableScrollIndicators();
-  }, 120);
-});
-document.querySelectorAll('.film-table-wrap').forEach(el => {
-  el.addEventListener('scroll', () => {
-    closeAllColFilters();
-    if (el.scrollLeft >= TABLE_SCROLL_CUE_DISMISS_PX) el.closest('.film-table-shell')?.classList.add('scroll-x-dismissed');
-    updateTableScrollIndicators();
-  });
-});
-
-// Wheeling over the layered header scrolls the rows beneath it, as it did
-// while the header sat inside the scroller; the page takes over once the rows
-// have no further to go that way. Sideways wheeling already reaches the wrap.
-document.querySelectorAll('.film-table-shell').forEach(shell => {
-  const head = shell.querySelector('.film-table-head');
-  const scroll = shell.querySelector('.film-table-scroll');
-  if (!head || !scroll) return;
-  head.addEventListener('wheel', e => {
-    if (e.ctrlKey || !e.deltaY) return;
-    const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    const room = delta > 0 ? scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop : scroll.scrollTop;
-    if (room <= 1 || scroll.style.overflowY === 'hidden') return;
-    e.preventDefault();
-    scroll.scrollTop += delta;
-  }, { passive: false });
-});
-
-// Clicking the cue nudges the table right (~50% of the viewport); crossing the
-// dismiss threshold mid-scroll fades the cue out via the scroll listener above.
-document.querySelectorAll('.table-scroll-cue').forEach(cue => {
-  cue.addEventListener('click', () => {
-    const wrap = cue.closest('.film-table-shell')?.querySelector('.film-table-wrap');
-    if (!wrap) return;
-    const maxScrollLeft = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
-    const step = Math.max(TABLE_SCROLL_CUE_DISMISS_PX + 1, Math.round(wrap.clientWidth * 0.5));
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    wrap.scrollTo({ left: Math.min(maxScrollLeft, wrap.scrollLeft + step), behavior: prefersReduced ? 'auto' : 'smooth' });
-  });
 });
 
 // ====== SERIES TABLE ======
