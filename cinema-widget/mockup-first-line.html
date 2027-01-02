@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cinema Log widget: every state of the first line</title>
+<style>
+  body { margin: 0; padding: 32px; width: 748px; display: inline-block; background: #c9c3b2; font: 15px/1.4 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #121212; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 24px; color: #3f3c36; }
+  .grid { display: grid; grid-template-columns: repeat(2, 342px); gap: 28px 40px; }
+  .state h2 { font-size: 15px; margin: 0 0 2px; }
+  .state p { margin: 0 0 8px; font-size: 13px; color: #3f3c36; min-height: 54px; }
+  .state img { display: block; width: 342px; height: 162px; border-radius: 22px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  code { font: 12px ui-monospace, Menlo, monospace; background: #ebe9dc; padding: 1px 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>Cinema Log · every state of the first line</h1>
+<p class="sub">Rendered by the widget itself, run at each date against your real data. The first line follows the site's "end data day": today in New York once a screening is logged, otherwise yesterday.</p>
+<div class="grid">
+  <div class="state">
+    <h2>1 · "<i>N</i> screenings in <i>last year</i>"</h2>
+    <p>From the end of the year until the new year's first screening syncs: Jan 1 this year, until your 2027 sync that afternoon. Also on Dec 31 itself, once a screening is logged that day.</p>
+    <img src="first-line/6-over.svg" alt="402 screenings in 2026">
+  </div>
+  <div class="state">
+    <h2>2 · "<i>N</i> so far, forecast from Mar 1"</h2>
+    <p>From the year's first screening until the end data day reaches March 1, as the site hides its forecast until then. This is the widget now: 1 screening in 2027.</p>
+    <img src="first-line/1-so-far.svg" alt="1 so far, forecast from Mar 1">
+  </div>
+  <div class="state">
+    <h2>3 · "<i>N</i> on pace for <i>F</i>±<i>M</i>", early</h2>
+    <p>From March 1 to Dec 30, with the site's year-end forecast and its 70% margin. On Mar 1, 2026 it read 63, on pace for 340±47. The margin is widest in March.</p>
+    <img src="first-line/2-early.svg" alt="63 on pace for 340±47">
+  </div>
+  <div class="state">
+    <h2>3 · the same, mid-year</h2>
+    <p>June 30, 2026: no screening yet that day, so the line stands at June 29: 206, on pace for 382±36.</p>
+    <img src="first-line/3-mid.svg" alt="206 on pace for the mid-year forecast">
+  </div>
+  <div class="state">
+    <h2>3 · the same, late December</h2>
+    <p>Dec 30, 2026, the last screening of the year: the margin narrows to ±1. On Dec 31, with no screening logged that day, the line stays as it was on Dec 30.</p>
+    <img src="first-line/4-late.svg" alt="402 on pace for 403±1">
+  </div>
+  <div class="state">
+    <h2>4 · "<i>N</i> on pace for <i>F</i>", no margin (rare)</h2>
+    <p>When the margin rounds to 0, the "±" is left out. It never happened in 2026 (the least was ±1 on Dec 30). This picture forces it with past years that all agree.</p>
+    <img src="first-line/5-no-margin.svg" alt="on pace for, with no margin">
+  </div>
+</div>
+</body>
+</html>
