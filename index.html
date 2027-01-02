@@ -262,6 +262,8 @@ h1 {
   letter-spacing: 0;
   text-transform: none;
 }
+/* A partial year's line above the dates sits as near to them as to the title. */
+.header-partial { margin-bottom: -16px; }
 /* On January 16 the title waits for the data to settle its year (see
    titleYearFlipChance). */
 .title-year-pending h1 { visibility: hidden; }
@@ -498,10 +500,13 @@ h1 {
 }
 
 /* BAR CHARTS */
+/* A row is a line of its label, 24px, with the bar in the middle. A decade
+   chart much longer than the rating chart beside it sets the three sizes
+   itself (fitDecadeRows). */
 .bar-row {
   display: flex;
   align-items: center;
-  margin-bottom: 6px;
+  margin-bottom: var(--bar-row-gap, 6px);
   cursor: default;
   position: relative;
 }
@@ -520,7 +525,7 @@ h1 {
 #decade-chart .bar-row::before,
 #venue-chart .bar-row::before { left: calc(var(--bar-axis-left, 60px) - var(--bar-axis-width, 1.5px)); }
 .hist-bar { transition: height 0.8s cubic-bezier(0.22,1,0.36,1); cursor: default; }
-/* A label's box runs to the axis and halfway into the 6px between rows, so
+/* A label's box runs to the axis and halfway into the gap between rows, so
    that a venue's full name comes up wherever its count does. */
 .bar-label {
   font-family: 'Dashboard Sans', sans-serif;
@@ -528,8 +533,9 @@ h1 {
   font-weight: 400;
   color: var(--text);
   text-align: left;
-  margin: -3px 0;
-  padding: 3px 12px 3px 0;
+  line-height: var(--bar-row-height, inherit);
+  margin: calc(var(--bar-row-gap, 6px) / -2) 0;
+  padding: calc(var(--bar-row-gap, 6px) / 2) 12px calc(var(--bar-row-gap, 6px) / 2) 0;
   flex-shrink: 0;
   position: relative;
 }
@@ -551,7 +557,7 @@ h1 {
   padding: 3px 8px;
   border-radius: 0;
   font-size: 1rem;
-  white-space: nowrap;
+  white-space: pre; /* one line, or two for a name with a break in it */
   z-index: 10000; /* joins the tooltip layer, above the chart nav like the cursor tooltips */
   pointer-events: none;
   box-shadow: 2px 2px 0 rgba(0,0,0,0.15);
@@ -561,7 +567,7 @@ h1 {
 .is-split .venue-col + .venue-col .venue-tip { left: auto; right: var(--bar-axis-width, 1.5px); }
 .bar-track {
   flex: 1;
-  height: 22px;
+  height: var(--bar-height, 22px);
   background: transparent;
   border-radius: 0;
   overflow: hidden;
@@ -609,7 +615,7 @@ h1 {
   left: var(--bar-axis-left, 60px);
   right: var(--bar-inset, 0px);
   top: 1rem;
-  bottom: 4px;
+  bottom: calc(var(--bar-row-gap, 6px) - 2px);
 }
 .is-still .bar-fill,
 .is-still .grid-line { transition: none; }
@@ -628,6 +634,18 @@ h1 {
   z-index: 2;
   overflow: visible;
   visibility: hidden;
+  pointer-events: none;
+}
+/* "nil" in place of a bar with nothing to count, under the bar while one is
+   closing, whose own copy of the word is cut off where the bar ends. */
+.bar-nil-on-bar { position: absolute; inset: 0; overflow: hidden; }
+.bar-nil {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
   pointer-events: none;
 }
 
@@ -848,7 +866,8 @@ h1 {
   .calendars-row { grid-template-columns: minmax(0, 180px); }
 }
 /* Three full-size months need 620px; below that the calendar is in its phone
-   layout, two (or one) to a row, and leaves out months that haven't started. */
+   layout, two (or one) to a row, and leaves out months that haven't started
+   or that ended before the log began. */
 @media (max-width: 619px) {
   .heatmap-month.future { display: none; }
 }
@@ -906,8 +925,8 @@ h1 {
 .heatmap-cell.covid-closed {
   background: repeating-linear-gradient(-45deg, transparent 0 2px, rgba(0,0,0,0.07) 2px 4px), rgb(210,209,198);
 }
-/* A month that hasn't started yet fades its name and weekday letters to match
-   its future dates. */
+/* A month that hasn't started yet, or that ended before the log began, fades
+   its name and weekday letters to match its dates. */
 .heatmap-month.future .heatmap-month-label,
 .heatmap-month.future .cal-dayname { color: var(--text-dimmer); opacity: 0.4; }
 .heatmap-cell.watched-1 { background: rgb(var(--calendar-2-3-mid)); color: var(--text); }
@@ -1519,14 +1538,23 @@ td .rating-badge { display: flex; margin: 3px 0; }
   text-decoration: underline;
   text-underline-offset: 0.14em;
 }
+/* The note in place of the charts: a chart's title and red tab at 1.25 times
+   the size, the tab and the gap under it in ems to follow the text. */
 .sparse-note {
-  font-family: 'Dashboard Sans', sans-serif;
-  font-size: 2.5rem;
+  font-size: 1.5625rem;
   font-weight: 700;
-  line-height: 1;
-  color: var(--text-dim);
-  margin: 60px 0;
-  padding-top: 10px;
+  line-height: 1.1;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  padding: 10px 0 0.2em;
+}
+.sparse-note::before {
+  content: '';
+  display: block;
+  width: 1.9em;
+  height: 0.25em;
+  background: var(--accent);
+  margin-bottom: 0.45em;
 }
 
 /* FILTER ROW */
@@ -2003,7 +2031,7 @@ footer img.footer-favicon {
   .tooltip { border-radius: 18px; border-width: 0; }
   /* left -11px + 11px padding keeps tip text flush with the label text */
   .venue-tip {
-    border-radius: 999px;
+    border-radius: 1rem; /* fully round on one line */
     border-width: 0;
     padding: 4px 11px;
     left: -11px;
@@ -2181,7 +2209,6 @@ footer img.footer-favicon {
   .all-years .stat-card { --stat-bar-short: calc((4.4rem + 3px) * 0.85); }
   .all-years .stat-card::before { top: calc(8px + 12px * 0.85); }
   header { padding: 48px 0 32px; }
-  .sparse-note { font-size: 2rem; }
   .year-menu { top: 54px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2633,12 +2660,37 @@ const venueFullNames = {
   WHITBY:'Whitby Hotel', BEACON:'Beacon Theatre',
   ALAMOM:'Alamo Drafthouse Lower Manhattan', SYMPH:'Symphony Space',
   LENFE:'Lenfest Center for the Arts', TC:'Teachers College', LAND:'Landmark at 57 West',
-  SKIR:'NYU Skirball Center', OTHER:'Non-NYC or non-standard venues'
+  SKIR:'NYU Skirball Center', REGKA:'Regal UA Kaufman Astoria',
+  POLIS:'Cinépolis Chelsea', C123:'Cinema 123', ALAMOB:'Alamo Drafthouse Downtown Brooklyn',
+  MILLER:'Miller Theatre at Columbia University', AMC19:'AMC 19th St. East',
+  AMC87:'AMC Orpheum', DGA:'DGA Theater', ASIA:'Asia Society',
+  SYND:'Syndicated Bar Theater Kitchen', PLAZA:'Lincoln Plaza Cinemas', SUN:'Sunshine Cinema',
+  REG42:'Regal Times Square', ARMORY:'Park Avenue Armory',
+  OTHER:'Non-NYC or non-standard venues'
+};
+// Names that venues went by in earlier years, each with the last year it
+// is used for; venueFullNames has the one used since. A name with a line
+// break in it is always shown on two lines.
+const venueFormerNames = {
+  FLC: [
+    [2018, 'Film Society of Lincoln Center'],
+    [2019, 'Film at Lincoln Center\n(Film Society of Lincoln Center)']
+  ],
+  REG42: [[2016, 'Regal E-Walk Stadium']]
 };
 // Venues whose names take "the" in running text ("at the Museum of Modern Art").
-const VENUES_WITH_THE = new Set(['MOMA', 'PARIS', 'BAM', 'MOMI', 'SVA', 'MET', 'WHITBY', 'BEACON', 'LENFE', 'SKIR']);
+const VENUES_WITH_THE = new Set(['MOMA', 'PARIS', 'BAM', 'MOMI', 'SVA', 'MET', 'WHITBY', 'BEACON', 'LENFE', 'SKIR', 'DGA']);
 
-const DASHBOARD_START_YEAR = 2020;
+const DASHBOARD_START_YEAR = 2016;
+// The log begins partway through its first year. A partial year's page says so
+// in its subtitle, with a footnote; its elapsed days and cumulative chart run
+// from the log's first day, and its calendar fades the days before it.
+// Comparisons and forecasts are drawn from whole years only, so the year after
+// it has no comparisons.
+const PARTIAL_YEARS = {
+  2016: { start: '2016-08-02', note: 'My cinema log begins on August 2, 2016, the day I moved to New York' }
+};
+const logStartOf = year => PARTIAL_YEARS[year]?.start || `${year}-01-01`;
 let DATA_FILES_BY_YEAR = {};
 let DEFAULT_DASHBOARD_YEAR = null;
 const getCurrentYearInNewYork = () => Number(new Intl.DateTimeFormat('en-US', {
@@ -2958,7 +3010,8 @@ const applyDashboardManifest = manifest => {
   dataFile = DATA_FILES_BY_YEAR[requestedDashboardYear];
   dashboardYears = Object.keys(DATA_FILES_BY_YEAR).sort((a, b) => Number(a) - Number(b));
   earliestDashboardYear = dashboardYears[0];
-  previousDashboardYear = dashboardYears[dashboardYears.indexOf(requestedDashboardYear) - 1];
+  const yearBefore = dashboardYears[dashboardYears.indexOf(requestedDashboardYear) - 1];
+  previousDashboardYear = PARTIAL_YEARS[yearBefore] ? null : yearBefore;
   yearMenuList.innerHTML = [...dashboardYears].reverse()
     .map(year => `<a href="${yearMenuUrlForYear(year)}" data-year="${year}" aria-label="${year}">${[...year].map(d => `<span${d === '1' ? ' class="year-digit-one"' : ''} aria-hidden="true">${d}</span>`).join('')}</a>`)
     .join('');
@@ -3243,14 +3296,14 @@ document.addEventListener('keydown', e => {
 // Same-date comparisons fold Feb. 29 into Feb. 28.
 const normalizeYearPoint = ds => ds.slice(5,10) === '02-29' ? '02-28' : ds.slice(5,10);
 const isOnOrBeforeYearPoint = (dateStr, cutoffDateStr) => normalizeYearPoint(dateStr) <= normalizeYearPoint(cutoffDateStr);
-const CUM_COVID_YEARS = ['2020', '2021'];
+// The covid-distorted years and any partial one are no guide to a whole year.
+const CUM_EXCLUDED_YEARS = ['2020', '2021', ...Object.keys(PARTIAL_YEARS)];
 // Past years' film lists for forecasting a year: every archive year before
-// it but the covid-distorted ones, reusing lists already loaded, plus
-// 2017-2019's daily counts expanded into bare {date} stubs. A missing file
-// drops out; a missing history file leaves the archive years alone.
+// it but the excluded ones, reusing lists already loaded. A missing file
+// drops out.
 function loadForecastPastYears(year, knownFilmsByYear = {}) {
   const archiveFetches = Object.keys(DATA_FILES_BY_YEAR)
-    .filter(y => y < year && !CUM_COVID_YEARS.includes(y))
+    .filter(y => y < year && !CUM_EXCLUDED_YEARS.includes(y))
     .sort()
     .map(y => {
       if (knownFilmsByYear[y]) return Promise.resolve(knownFilmsByYear[y]);
@@ -3259,28 +3312,7 @@ function loadForecastPastYears(year, knownFilmsByYear = {}) {
         .then(d => d?.films || null)
         .catch(() => null);
     });
-  const historyFetch = fetch('data/history-counts.json', { cache: 'no-store' })
-    .then(r => r.ok ? r.json() : null)
-    .then(counts => {
-      if (!counts) return [];
-      const monthLengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-      return Object.entries(counts).map(([countYear, cum]) => {
-        const films = [];
-        let doy = 0;
-        monthLengths.forEach((len, m) => {
-          for (let day = 1; day <= len; day++) {
-            doy++;
-            const added = (cum[doy - 1] || 0) - (doy > 1 ? cum[doy - 2] || 0 : 0);
-            const date = `${countYear}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-            for (let k = 0; k < added; k++) films.push({ date });
-          }
-        });
-        return films;
-      });
-    })
-    .catch(() => []);
-  return Promise.all([Promise.all(archiveFetches), historyFetch])
-    .then(([lists, history]) => lists.filter(Boolean).concat(history.filter(h => h.length)));
+  return Promise.all(archiveFetches).then(lists => lists.filter(Boolean));
 }
 function forecastYear(films, year, cutoff, pastFilmsLists) {
   const cumNow = films.filter(f => f.date <= cutoff).length;
@@ -3583,8 +3615,10 @@ if (isFinalYear && IS_MEMORIAL_LANDING) showMemorial();
 
 // Data-day rule (shared with the cumulative chart): the most recent day with
 // data is today in New York if a film is logged today, otherwise yesterday.
-// Clamped to the dashboard's year.
-const yearStartForStats = new Date(dashYear + '-01-01T12:00:00');
+// Clamped to the dashboard's year, whose days count from January 1, or from
+// the day a partial year's log begins.
+const logStart = logStartOf(dashYear);
+const yearStartForStats = new Date(logStart + 'T12:00:00');
 const yearEndForStats = new Date(dashYear + '-12-31T12:00:00');
 const dayMsForStats = 86400000;
 const daysInYearForStats = Math.round((yearEndForStats - yearStartForStats) / dayMsForStats) + 1;
@@ -3597,9 +3631,13 @@ const endDate = `${dataDayDate.getFullYear()}-${String(dataDayDate.getMonth()+1)
 const subtitleEndDate = isCurrentDashboardYear ? endDate : lastDate;
 settleTitleYear(endDate);
 
+// A year whose data so far falls on a single day states that date once.
+const dateRangeLabel = subtitleEndDate === firstDate
+  ? fmtDate(firstDate)
+  : `${fmtDate(firstDate)}–${fmtDate(subtitleEndDate)}`;
 document.getElementById('date-range').innerHTML = IS_ALL_MODE
   ? `${dashboardYears[0]}–${dashboardYears[dashboardYears.length - 1]}&nbsp;&nbsp;·&nbsp;&nbsp;New York City`
-  : `${fmtDate(firstDate)}–${fmtDate(subtitleEndDate)}&nbsp;&nbsp;·&nbsp;&nbsp;New York City`;
+  : `${dateRangeLabel}&nbsp;&nbsp;·&nbsp;&nbsp;New York City`;
 
 // ====== STATS ======
 function countDaysThroughYearPoint(year, cutoffDateStr) {
@@ -3643,27 +3681,30 @@ const previousYear = previousYearData?.films?.[0]?.date.slice(0,4) || previousDa
 // Membership fees split two ways for the same-date comparison. An annual
 // membership payment carries its payment date and counts in full once the
 // comparison date reaches that date, and not at all before. The undated
-// remainder (the AMC subscription, billed monthly across the year) prorates
-// by elapsed days instead, over just the subscription's months when the
-// year file bounds them: 2020's three monthly fees cover January through
-// March, until the theater closures, and 2021's ten cover March through
-// December.
+// remainder (subscriptions billed monthly) prorates by elapsed days instead,
+// over just the subscription's months when the year file bounds them: 2020's
+// three monthly AMC fees cover January through March, until the theater
+// closures, and 2021's ten cover March through December. The files for 2017
+// to 2019 list each subscription: MoviePass ran from October 1, 2017 to
+// August 31, 2019, and AMC's started on August 17, 2018.
 const previousYearMembershipFees = previousYearData?.membershipFees || 0;
 const previousMembershipPayments = previousYearData?.membershipPayments || [];
 const previousUndatedFees = previousYearMembershipFees - previousMembershipPayments.reduce((s, p) => s + p.amount, 0);
+const previousSubscriptions = previousYearData?.subscriptions || [{
+  amount: previousUndatedFees,
+  start: previousYearData?.subscriptionStart,
+  end: previousYearData?.subscriptionEnd
+}];
 const previousPaymentsByCutoff = previousMembershipPayments
   .filter(p => isOnOrBeforeYearPoint(p.date, endDate))
   .reduce((s, p) => s + p.amount, 0);
-const previousYearDays = previousYear ? countDaysThroughYearPoint(previousYear, `${previousYear}-12-31`) : 0;
-const previousDaysBeforeSubscription = previousYear && previousYearData?.subscriptionStart
-  ? countDaysThroughYearPoint(previousYear, previousYearData.subscriptionStart) - 1
-  : 0;
-const previousDaysThroughSubscription = previousYear && previousYearData?.subscriptionEnd
-  ? countDaysThroughYearPoint(previousYear, previousYearData.subscriptionEnd)
-  : previousYearDays;
-const previousSubscriptionDays = previousDaysThroughSubscription - previousDaysBeforeSubscription;
-const previousMembershipFeesAtCutoff = previousPaymentsByCutoff + (previousSubscriptionDays > 0
-  ? previousUndatedFees * (Math.max(0, Math.min(countDaysThroughYearPoint(previousYear, endDate), previousDaysThroughSubscription) - previousDaysBeforeSubscription) / previousSubscriptionDays)
+const previousMembershipFeesAtCutoff = previousPaymentsByCutoff + (previousYear
+  ? previousSubscriptions.reduce((s, { amount, start, end }) => {
+    const daysBefore = start ? countDaysThroughYearPoint(previousYear, start) - 1 : 0;
+    const daysThrough = countDaysThroughYearPoint(previousYear, end || `${previousYear}-12-31`);
+    const daysBilled = Math.min(countDaysThroughYearPoint(previousYear, endDate), daysThrough) - daysBefore;
+    return s + amount * Math.max(0, daysBilled) / (daysThrough - daysBefore);
+  }, 0)
   : 0);
 const previousStats = dashYear !== earliestDashboardYear && previousFilmsAtCutoff.length
   ? getHeroStats(previousFilmsAtCutoff, previousMembershipFeesAtCutoff)
@@ -3682,7 +3723,7 @@ const totalRuntime = currentStats.totalRuntimeHours * 60;
 const totalSpent = currentStats.totalSpent;
 const uniqueVenues = currentStats.uniqueVenues;
 const daysElapsed = IS_ALL_MODE
-  ? Math.round((dataDayDate - new Date(dashboardYears[0] + '-01-01T12:00:00')) / dayMsForStats) + 1
+  ? Math.round((dataDayDate - new Date(logStartOf(dashboardYears[0]) + 'T12:00:00')) / dayMsForStats) + 1
   : dataDayIdxForStats + 1;
 const daysAtCinema = currentStats.daysAtCinema;
 
@@ -3690,9 +3731,10 @@ const daysAtCinema = currentStats.daysAtCinema;
 // One registry hands out the marker symbols in the traditional pecking
 // order. A marker site claims its note where it renders, and the first claim
 // of each id takes the next free symbol, so allocation follows first
-// appearance on the page: the script builds sections in DOM order (stat
-// cards, the cumulative chart's forecast switch when it is showing, format
-// chart, rating chart's repertory toggle, decade chart, log table). Repeat claims keep their symbol; a claim
+// appearance on the page: the script builds sections in DOM order (a partial
+// year's subtitle, stat cards, the cumulative chart's forecast switch when it
+// is showing, format chart's 3D key and DCP label, rating chart's repertory
+// toggle, decade chart, log table). Repeat claims keep their symbol; a claim
 // with new text (the dedup toggle flips the Various note between singular
 // and plural) rewrites the note in place.
 const FOOTNOTE_SYMBOLS = ['*', '†', '‡', '§', '**', '††', '‡‡', '§§'];
@@ -3711,10 +3753,15 @@ function footnoteMark(id, text) {
   }
   return note.symbol;
 }
+// A partial year's subtitle says so on a line above the dates. Its note, which
+// the days-at-the-cinema card shares, gives the day the log begins.
+const partialYear = PARTIAL_YEARS[dashYear];
+const partialMark = partialYear ? footnoteMark('partial', partialYear.note) : '';
+if (partialYear) document.getElementById('date-range').insertAdjacentHTML('afterbegin', `<div class="header-partial">Partial year${partialMark}</div>`);
 // Foreign tickets show their local price in the log; the total-spending stat
 // uses the parser's USD conversions, which its footnote calls out.
 const membershipMark = footnoteMark('membership', FILMS.some(f => f.currency)
-  ? 'Includes membership fees; non-USD prices converted using market exchange rates'
+  ? 'Includes membership fees; non-USD prices are converted using market exchange rates'
   : 'Includes membership fees');
 
 const statsRowEl = document.getElementById('stats-row');
@@ -3722,7 +3769,7 @@ const statsCompareToggleWrap = document.getElementById('stats-compare-toggle-wra
 const statsCompareToggle = document.getElementById('stats-compare-toggle');
 statsRowEl.innerHTML = [
   { val: totalFilms, label: totalFilms === 1 ? 'Screening' : 'Screenings', compare: statComparisons.totalFilms },
-  { val: `${daysAtCinema}<span class="stat-val-slash">/</span>${daysElapsed}`, label: daysAtCinema === 1 ? 'Day at the cinema' : 'Days at the cinema', compare: statComparisons.daysAtCinema },
+  { val: `${daysAtCinema}<span class="stat-val-slash">/</span>${daysElapsed}`, label: (daysAtCinema === 1 ? 'Day at the cinema' : 'Days at the cinema') + partialMark, compare: statComparisons.daysAtCinema },
   { val: avgRating, label: 'Average rating', compare: statComparisons.avgRating },
   { val: `${(totalRuntime/60).toFixed(1)}h`, label: 'Total runtime', compare: statComparisons.totalRuntimeHours },
   { val: `$${totalSpent.toFixed(0)}`, label: 'Total spending' + membershipMark, compare: statComparisons.totalSpent },
@@ -3745,7 +3792,7 @@ if (previousStats) {
     return [
       ...statsRowEl.querySelectorAll('.stat-card'),
       statsCompareToggleWrap,
-      ...document.querySelectorAll('.charts-grid, .section, .page-footnotes, footer')
+      ...document.querySelectorAll('.charts-grid, .sparse-note, .section, .page-footnotes, footer')
     ].filter(Boolean);
   }
   function animateStatCardLayoutChange(applyLayoutChange) {
@@ -3822,7 +3869,7 @@ if (FILMS.length < 5) {
   if (!isFinalYear) {
     const note = document.createElement('div');
     note.className = 'sparse-note';
-    note.textContent = 'Charts will appear once there are five screenings.';
+    note.textContent = 'Charts will appear once there are five screenings';
     document.querySelector('.charts-grid').insertAdjacentElement('afterend', note);
   }
   return;
@@ -4004,16 +4051,16 @@ function formatForecastMargin(margin) {
 // average drawn on top. The average includes the current year through its
 // data day; past that day it continues on the previous years alone, with a
 // one-day break where the basis changes. Each year's own curve runs to its
-// end. The covid-distorted years stay off this chart and out of its
-// average, as they stay out of the forecast pool, though the rest of the
-// all-years page still counts their screenings.
+// end. The years excluded from the forecast pool stay off this chart and out
+// of its average too, though the rest of the all-years page still counts
+// their screenings.
 const CUM_REF_YEAR = '2023';
 function buildAllYearsCum() {
   const refStart = new Date(CUM_REF_YEAR + '-01-01T12:00:00');
   const refDayIdx = ds => Math.round((new Date(CUM_REF_YEAR + '-' + normalizeYearPoint(ds) + 'T12:00:00') - refStart) / dayMsForStats);
   const dataDayIdx = refDayIdx(endDate);
   const years = allYearsFilmsByYear
-    .filter(([year]) => !CUM_COVID_YEARS.includes(year))
+    .filter(([year]) => !CUM_EXCLUDED_YEARS.includes(year))
     .map(([year, films]) => {
       const cum = new Array(365).fill(0);
       films.forEach(f => { cum[refDayIdx(f.date)]++; });
@@ -4090,9 +4137,10 @@ function renderCumulativeChart(anim) {
   const innerW = W - ML - MR;
   const innerH = H - MT - MB;
   // All-years mode draws on the reference calendar instead of the dashboard
-  // year, and always over the full twelve months.
+  // year, and always over the full twelve months. A partial year's chart
+  // starts on the day its log begins.
   const chartYear = IS_ALL_MODE ? CUM_REF_YEAR : dashYear;
-  const yearStart = new Date(chartYear + '-01-01T12:00:00');
+  const yearStart = new Date(logStartOf(chartYear) + 'T12:00:00');
   const yearEnd = new Date(chartYear + '-12-31T12:00:00');
   const dayMs = 86400000;
   const daysInYear = Math.round((yearEnd - yearStart) / dayMs) + 1;
@@ -4148,8 +4196,8 @@ function renderCumulativeChart(anim) {
       points.push({x: dataDayIdx, y: cum});
     }
   }
-  // Day d's point stands at its end, so the axis runs from the start of
-  // January 1 (d = -1) to the end of day endIdx.
+  // Day d's point stands at its end, so the axis runs from the start of its
+  // first day (d = -1) to the end of day endIdx.
   const xScale = day => ML + ((day + 1) / (endIdx + 1)) * innerW;
   const offAxis = cumAxis(total, innerH);
   const onAxis = cumForecast ? cumAxis(Math.max(total, cumForecast.maxHi), innerH, 0) : offAxis;
@@ -4182,14 +4230,15 @@ function renderCumulativeChart(anim) {
     yAxis += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="${v===0?'var(--text)':'rgb(192,192,191)'}" stroke-width="1.5"${op}/>`;
     yAxis += `<text x="${W}" y="${(y - labelRise).toFixed(2)}" text-anchor="end" font-family="'Dashboard Sans',sans-serif" font-size="1rem" font-weight="350" fill="var(--text)"${op}>${Math.round(v)}</text>`;
   });
-  const useShortLabels = (forecastTarget ? 11 : baseEndMonth) >= 10 && window.matchMedia('(max-width: 500px)').matches;
+  const startMonth = yearStart.getMonth();
+  const useShortLabels = (forecastTarget ? 11 : baseEndMonth) - startMonth >= 10 && window.matchMedia('(max-width: 500px)').matches;
   const months = useShortLabels
     ? ['J','F','M','A','M','J','J','A','S','O','N','D']
     : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   // Ticks mark each month's start. In The Economist's proportions (2pt, 3pt
   // and 5pt in print), the year's first and last ticks are five-thirds the
-  // length of a month's, and the closing tick of a month still under way
-  // two-thirds.
+  // length of a month's, and the ticks that open or close the axis partway
+  // through a month two-thirds.
   const MONTH_TICK = 5, SHORT_TICK = MONTH_TICK * 2 / 3, YEAR_TICK = MONTH_TICK * 5 / 3;
   const tickLine = (x, len, op = '') => `<line x1="${x}" x2="${x}" y1="${MT+innerH+0.75}" y2="${(MT+innerH+0.75+len).toFixed(2)}" stroke="var(--text)" stroke-width="1.5"${op}/>`;
   // The day whose end starts month m; December's end for m = 12.
@@ -4202,15 +4251,15 @@ function renderCumulativeChart(anim) {
   const labelGap = labelFontPx * 5 / 16;
   let prevLabelRight = -Infinity;
   let xAxis = '';
-  for (let m = 0; m <= endMonth; m++) {
+  for (let m = startMonth; m <= endMonth; m++) {
     const alpha = m <= baseEndMonth ? 1 : p;
     if (alpha <= 0.001) continue;
     const op = alpha < 1 ? ` opacity="${alpha.toFixed(3)}"` : '';
-    const startEdge = Math.min(monthEdge(m), endIdx);
+    const startEdge = Math.max(-1, Math.min(monthEdge(m), endIdx));
     const fullEnd = monthEdge(m + 1);
     const endEdge = Math.min(fullEnd, endIdx);
     const x = xScale(startEdge);
-    xAxis += tickLine(x, m === 0 ? YEAR_TICK : MONTH_TICK, op);
+    xAxis += tickLine(x, m === 0 ? YEAR_TICK : monthEdge(m) < -1 ? SHORT_TICK : MONTH_TICK, op);
     const labelW = measureLabel(months[m], labelFontPx, 350);
     let labelX = (x + xScale(endEdge)) / 2;
     if (endEdge < fullEnd && m <= baseEndMonth) {
@@ -4631,16 +4680,14 @@ function animateCumForecast() {
 // archive years exist to forecast from, and only once the data day reaches
 // March 1: in January and February the volatile early fractions leave the
 // blend leaning almost entirely on the base rate, a forecast that barely
-// consults the year's own screenings. The pool also folds in 2017-2019,
-// which survive only as daily cumulative counts (data/history-counts.json)
-// expanded at load into bare {date} stubs that flow through the same
-// fraction, total, and month-share sums as the archives; 2020 and 2021
-// sit out as covid-distorted (both have archive views but stay out of the
-// pool), and a missing history file degrades to the archive years alone. Past-year data loads on first use; the already-fetched previous
+// consults the year's own screenings. 2020 and 2021 sit out as
+// covid-distorted and 2016 as partial (all three have archive views but
+// stay out of the pool).
+// Past-year data loads on first use; the already-fetched previous
 // year is reused rather than fetched again. Once the data day reaches Dec.
 // 31 no day is left to forecast, so the toggle hides again.
 const cumForecastYears = Object.keys(DATA_FILES_BY_YEAR || {})
-  .filter(y => y < dashYear && !CUM_COVID_YEARS.includes(y))
+  .filter(y => y < dashYear && !CUM_EXCLUDED_YEARS.includes(y))
   .sort();
 const cumForecastSeasonOpen = endDate >= dashYear + '-03-01' && endDate < dashYear + '-12-31';
 if (!IS_ALL_MODE && isCurrentDashboardYear && cumForecastSeasonOpen && cumForecastYears.length && FILMS.length) {
@@ -4737,6 +4784,29 @@ function setGridlines(layer, axis, side, span) {
 const BAR_LABEL_GAP = 5;
 const BAR_LABEL_FONT = `font-family="'Dashboard Sans',sans-serif" font-size="1rem" font-weight="500"`;
 const BAR_HOVER = `<svg class="bar-hover" aria-hidden="true"><text ${BAR_LABEL_FONT} fill="var(--bg)" stroke="var(--bg)" stroke-width="4" stroke-linejoin="round"></text><text ${BAR_LABEL_FONT}></text></svg>`;
+// Where there is no bar, "nil" stands in its place as The Economist has it,
+// in the form of the other counts but always up. It needs no halo, as no
+// gridline comes this near the axis. On a toggle it comes up over the bar that
+// was there. What of it is on the bar has the color of a count inside one, and
+// what is past the bar's end turns from that to its own color as the end
+// passes over the word, so that the two finish together: the animation has
+// the time and easing of .bar-fill's transition.
+function setNil(row, count, moves) {
+  const track = row.querySelector('.bar-track'), bar = row.querySelector('.bar-fill');
+  if (count) { track.querySelectorAll('.bar-nil, .bar-nil-on-bar').forEach(el => el.remove()); return; }
+  if (track.querySelector('.bar-nil')) return;
+  const style = getComputedStyle(bar);
+  const nil = fill => `<svg class="bar-nil" aria-hidden="true"><text x="${BAR_LABEL_GAP}" y="0.35em" ${BAR_LABEL_FONT} fill="${fill}">nil</text></svg>`;
+  track.insertAdjacentHTML('afterbegin', nil(row.dataset.labelFill || style.backgroundColor));
+  if (!moves) return;
+  bar.insertAdjacentHTML('beforeend', `<div class="bar-nil-on-bar">${nil(style.color)}</div>`);
+  const past = track.querySelector(':scope > .bar-nil text'), onBar = bar.querySelector('.bar-nil-on-bar');
+  const reach = 2 * BAR_LABEL_GAP + measureLabel('nil', rootFontPx(), 500);
+  const covered = Math.max(0, 1 - reach / bar.getBoundingClientRect().width); // how far the bar closes before its end nears the word
+  [past, onBar].forEach(el => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' }));
+  past.animate([{ fill: style.color }, { fill: style.color, offset: covered }, { fill: getComputedStyle(past).fill }],
+    { duration: 800, easing: 'cubic-bezier(0.22,1,0.36,1)' }).finished.then(() => onBar.remove());
+}
 function setBarLabel(container, label) {
   const svg = container.querySelector(':scope > .bar-hover');
   if (!svg) return;
@@ -4789,13 +4859,13 @@ function initBarChart(container, ...columns) {
   const cols = columns.filter((rows, i) => rows || i === 0).map(rows => `<div class="bar-grid"></div>${rows}`);
   container.innerHTML = (columns.length > 1 ? cols.map(col => `<div class="venue-col">${col}</div>`).join('') : cols[0]) + BAR_HOVER;
   watchBars(container, (clientX, clientY) => {
-    // Rows answer halfway into the 6px between them. On a label, whose box
+    // Rows answer halfway into the gap between them. On a label, whose box
     // takes that in, the label under the pointer gives the row.
     const label = document.elementFromPoint(clientX, clientY)?.closest('.bar-label');
     const row = [...container.querySelectorAll('.bar-row')].find(el => {
       if (label) return el.contains(label);
-      const r = el.getBoundingClientRect();
-      return clientY >= r.top - 3 && clientY < r.bottom + 3 && clientX >= r.left && clientX <= r.right;
+      const r = el.getBoundingClientRect(), reach = parseFloat(getComputedStyle(el).marginBottom) / 2;
+      return clientY >= r.top - reach && clientY < r.bottom + reach && clientX >= r.left && clientX <= r.right;
     });
     if (!row || !Number(row.dataset.count)) return null;
     const box = container.getBoundingClientRect(), r = row.getBoundingClientRect();
@@ -4835,10 +4905,25 @@ function updateBarChart(container, counts, maxCount, stepCount) {
 // The gap between the venue chart's two columns, in pixels, and the distance
 // from the first's top gridline to the second's axis, in steps.
 const VENUE_MIN_GAP = 32, VENUE_MIN_GAP_STEPS = 2;
+// Beside the rating chart, a decade chart with at least two rows more closes
+// up, bars and gaps alike, as The Economist's longer lists do: to about one
+// row taller than the rating chart, the most it is at full size, though
+// never to rows tighter than the magazine's, some 1.45 label heights apart.
+const BAR_PITCH = 30, BAR_HEIGHT = 22, BAR_MIN_PITCH = 23; // px from one bar to the next, and of a bar
+function fitDecadeRows(container) {
+  const rows = container.querySelectorAll('.bar-row').length;
+  const ratingRows = document.querySelectorAll('#rating-chart .bar-row').length;
+  const closesUp = rows >= ratingRows + 2 && chartsPaired();
+  const pitch = Math.max(BAR_MIN_PITCH, Math.floor(BAR_PITCH * (ratingRows + 1) / rows));
+  const bar = Math.round(BAR_HEIGHT * pitch / BAR_PITCH);
+  Object.entries({ '--bar-height': bar, '--bar-row-height': bar + 2, '--bar-row-gap': pitch - bar - 2 }).forEach(([name, px]) =>
+    closesUp ? container.style.setProperty(name, `${px}px`) : container.style.removeProperty(name));
+}
 // Draws the chart to fit the container, moving to the new state on a toggle
 // and otherwise going straight to it.
 function layoutBarChart(container, moves) {
   if (!container.clientWidth) return; // not showing: the venue chart in map view
+  if (container.id === 'decade-chart') fitDecadeRows(container);
   const { _counts: counts, _maxCount: maxCount, _stepCount: stepCount } = container;
   container.classList.toggle('is-still', !moves);
   setBarLabel(container, null);
@@ -4892,7 +4977,8 @@ function layoutBarChart(container, moves) {
     rows[i].forEach(row => {
       const count = counts[row.dataset.key] || 0;
       row.dataset.count = count;
-      row.querySelector('.bar-track').setAttribute('aria-label', count);
+      row.querySelector('.bar-track').setAttribute('aria-label', count || 'nil');
+      setNil(row, count, moves);
       row.querySelector('.bar-fill').style.width = count / axis.max * 100 + '%';
     });
   });
@@ -4918,7 +5004,9 @@ function parseFormat(raw) {
   if (/IMAX.*70mm|70mm.*IMAX/i.test(clean)) return { base: '70mm', premium: 'IMAX', threeD };
   if (/IMAX/i.test(clean)) return { base: 'DCP', premium: 'IMAX', threeD };
   if (/Dolby/i.test(clean)) return { base: 'DCP', premium: 'Dolby', threeD };
+  if (/MX4D/i.test(clean)) return { base: 'DCP', premium: 'MX4D', threeD };
   if (/Prime/i.test(clean)) return { base: 'DCP', premium: 'Prime', threeD };
+  if (/\bVR\b/i.test(clean)) return { base: 'DCP', premium: 'VR', threeD };
   if (/70mm/i.test(clean)) return { base: '70mm', premium: null, threeD };
   if (/35mm/i.test(clean)) return { base: '35mm', premium: null, threeD };
   if (/16mm/i.test(clean)) return { base: '16mm', premium: null, threeD };
@@ -4926,8 +5014,8 @@ function parseFormat(raw) {
 }
 const BASE_ORDER = ['DCP', '35mm', '70mm', '16mm'];
 const STANDARD_FORMAT_KEY = '__std';
-const PREMIUM_TIE_ORDER = ['Dolby', 'IMAX', 'Prime', 'VistaVision'];
-const PREMIUM_LABEL = { '__std': 'Standard', 'IMAX': 'IMAX', 'Dolby': 'Dolby Cinema', 'Prime': 'AMC Prime', 'VistaVision': 'VistaVision' };
+const PREMIUM_TIE_ORDER = ['Dolby', 'IMAX', 'MX4D', 'Prime', 'VistaVision', 'VR'];
+const PREMIUM_LABEL = { '__std': 'Standard', 'IMAX': 'IMAX', 'Dolby': 'Dolby Cinema', 'MX4D': 'MX4D', 'Prime': 'AMC Prime', 'VistaVision': 'VistaVision', 'VR': 'VR' };
 
 const formatBreakdown = {};
 FILMS.forEach(f => {
@@ -4954,18 +5042,31 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   };
-  const textOn = hex => (luminance(hex) > 0.2 ? DARK : '#ffffff');
+  // The cut-off puts white on 16mm's warm grey (0.21), as The Economist does,
+  // and keeps 70mm's light blue (0.26) dark.
+  const textOn = hex => (luminance(hex) > 0.235 ? DARK : '#ffffff');
   const G = 1, GG = 1;
   const sum = arr => arr.reduce((a, c) => a + c.value, 0);
   const both = (s, k) => (s[k] || 0) + (s[k + '|3D'] || 0);
+  // 3D HFR counts as 3D in its format's tile. The key and the tooltip of a tile
+  // that includes one carry a footnote mark; the key comes first on the page,
+  // so it claims its symbol before the DCP label does.
+  const isHfr = f => /\b3D HFR\b/i.test(f.format || '');
+  const hfrBases = new Set(FILMS.filter(isHfr).map(f => {
+    const { base, premium } = parseFormat(f.format);
+    return `${base}|${premium || STANDARD_FORMAT_KEY}`;
+  }));
+  const hfrMark = hfrBases.size ? footnoteMark('hfr', '3D includes 3D HFR') : '';
   const groups = bases.map(b => {
     const s = formatBreakdown[b].segs, pal = PALETTE[b];
     const premiums = PREMIUM_TIE_ORDER.map(p => ({
       label: p === 'IMAX' && b === '70mm' ? 'IMAX 70mm' : PREMIUM_LABEL[p],
-      value: both(s, p), threeD: s[p + '|3D'] || 0, fill: pal.premium, text: textOn(pal.premium),
+      value: both(s, p), threeD: s[p + '|3D'] || 0, hfr: hfrBases.has(`${b}|${p}`), fill: pal.premium, text: textOn(pal.premium),
     }));
-    const std = { label: 'Standard', value: both(s, STANDARD_FORMAT_KEY), threeD: s[STANDARD_FORMAT_KEY + '|3D'] || 0, fill: pal.fill, text: textOn(pal.fill), standard: true };
-    const extras = premiums.filter(i => i.value > 0).sort((x, y) => y.value - x.value);
+    const std = { label: 'Standard', value: both(s, STANDARD_FORMAT_KEY), threeD: s[STANDARD_FORMAT_KEY + '|3D'] || 0, hfr: hfrBases.has(`${b}|${STANDARD_FORMAT_KEY}`), fill: pal.fill, text: textOn(pal.fill), standard: true };
+    // Of two with the same count, the one with more in 3D comes last: its squares can fill the tile and push its label
+    // outside, and where the two stand side by side its line then misses the other's label.
+    const extras = premiums.filter(i => i.value > 0).sort((x, y) => y.value - x.value || x.threeD - y.threeD);
     const items = std.value > 0 ? [std, ...extras] : extras;
     // A 70mm group that is all IMAX says so: with no Standard beside it, nothing else would name it.
     const allImax70 = b === '70mm' && items.length === 1 && !items[0].standard;
@@ -4988,6 +5089,15 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     if (row.length) place(row);
     return out;
   }
+  // Tiles side by side, each the full height of the rectangle, or one above the other, each its full width.
+  const inRow = (items, { x, y, w, h }) => { const k = w / sum(items); return items.map(item => { const t = { item, x, y, w: item.value * k, h }; x += t.w; return t; }); };
+  const inColumn = (items, { x, y, w, h }) => { const k = h / sum(items); return items.map(item => { const t = { item, x, y, w, h: item.value * k }; y += t.h; return t; }); };
+  // Tiles in two rows, the last n of them in a row of their own at the top or the bottom.
+  const inTwoRows = (items, n, box, top) => {
+    const h = box.h * sum(items.slice(-n)) / sum(items);
+    return inRow(items.slice(0, -n), { ...box, y: box.y + (top ? h : 0), h: box.h - h })
+      .concat(inRow(items.slice(-n), { ...box, y: box.y + (top ? 0 : box.h - h), h }));
+  };
   // Biggest group on top at full width; the rest share a strip below, the
   // second biggest on the left and the others in a block at the right end.
   function topLayouts(W, H) {
@@ -5009,11 +5119,14 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
   }
 
   // A 3D tooltip names the format in full: "Standard DCP 3D", "AMC Prime 3D", "IMAX 70mm 3D".
-  const tipFor = (g, item) => ({ name: `${item.standard ? `Standard ${g.key}` : item.label} 3D`, count: item.threeD });
+  const tipFor = (g, item) => ({ name: `${item.standard ? `Standard ${g.key}` : item.label} 3D${item.hfr ? hfrMark : ''}`, count: item.threeD });
   const tipAttrs = s => (s.tip ? ` class="tm-3d" pointer-events="all" data-tip="${esc(s.tip.name)}" data-count="${s.tip.count}"` : '');
 
-  // Tiles whose inside label a pointer line would run through; their labels go outside instead.
+  // Labels inside the chart that a pointer line would run through. They move out: one in a tile with another format between
+  // it and the labels goes beside the tile if there is room, any other goes outside the chart.
   let bumped = new Set();
+  // Pairs of labels beside the chart whose lines would cross; they change places.
+  let swapped = [];
 
   const ctx = document.createElement('canvas').getContext('2d');
   // A count sits 0.35em from its name.
@@ -5079,7 +5192,7 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
       return null;
     };
     // Premium formats go in a block in one corner ('tr', 'br' or 'bl'), keeping a rim of standard around it.
-    const placeBlock = (others, gr, corner, rimmed, edge = null) => {
+    const placeBlock = (others, gr, corner, rimmed, edge, pack) => {
       const area = sum(others) * unit, RIM = rimmed ? (stack ? 8 : 6) : 0, maxW = gr.w - RIM, maxH = gr.h - RIM;
       const at = (cw, ch) => ({ x: corner === 'bl' ? gr.x : gr.x + gr.w - cw, y: corner === 'tr' ? gr.y : gr.y + gr.h - ch, w: cw, h: ch });
       let block = null, tiles = [], bestScore = Infinity;
@@ -5089,7 +5202,7 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
           if (ch > maxH) { ch = maxH; cw = area / ch; }
           if (cw > maxW) { cw = maxW; ch = area / cw; }
           if (ch > maxH + 0.01) continue;
-          const b = at(cw, ch), ts = squarify(others, b);
+          const b = at(cw, ch), ts = pack(others, b);
           let score = Math.max(...ts.map(t => Math.max(t.w / t.h, t.h / t.w)));
           if (edge === 'top') score += 10 * ts.filter(t => !near(t.y, b.y)).length;
           if (edge === 'bottom') score += 10 * ts.filter(t => !near(t.y + t.h, b.y + b.h)).length;
@@ -5100,7 +5213,7 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
         const S = gr.w * gr.h - area, sw = gr.w + gr.h;
         const rim = (sw - Math.sqrt(Math.max(0, sw * sw - 4 * S))) / 2;
         block = at(gr.w - rim, gr.h - rim);
-        tiles = squarify(others, block);
+        tiles = pack(others, block);
       }
       return { block, tiles };
     };
@@ -5119,100 +5232,25 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     };
     layout.forEach(({ g, r: gr }, gi) => {
       const touchesRight = near(gr.x + gr.w, W);
-      const labelStart = labels.length, shapeStart = shapes.length;
+      const shapeStart = shapes.length;
       const [dominant, ...others] = g.items;
       const r = insetGroup(gr);
-      const hasStd = dominant.standard && others.length > 0;
       let corner = gi === 0 ? 'tr' : 'br';
+      // In a format this low the tiles stand side by side: there is no room for one above another or, on wider screens, for
+      // a bracket.
+      const low = r.h < 13, fill = low ? inRow : squarify;
       const edge = !stack ? null : corner === 'tr' ? 'top' : 'bottom';
-      let { block, tiles } = others.length ? placeBlock(others, gr, corner, dominant.standard, edge) : { block: null, tiles: [] };
-      // Once premium formats reach a third of the group, an L would leave Standard a thin strip, so the group splits into
-      // two straight rectangles that both reach the labels: Standard on top beside a gutter, on the left on phones.
-      const premiumCount = sum(others), split = hasStd && premiumCount / (premiumCount + dominant.value) >= 1 / 3;
-      if (split) {
-        const frac = premiumCount / (premiumCount + dominant.value);
-        if (stack) { const w = gr.w * frac; block = { x: gr.x + gr.w - w, y: gr.y, w, h: gr.h }; corner = 'br'; }
-        else { const h = gr.h * frac; block = { x: gr.x, y: gr.y + gr.h - h, w: gr.w, h }; corner = 'bl'; }
-        tiles = squarify(others, block);
-      }
-      // Format label, top left, with the standard count on a second line when it fits; clear of the corner block.
-      const domLine = hasStd ? `${dominant.label} ${dominant.value}` : null;
-      const head = `${g.name} ${g.total}`, headW = tw(head, 700, FS), domW = domLine ? tw(domLine, 400, FS) : 0;
-      const oneY = r.y + Math.min(PAD - 1, (r.h - LH) / 2);
-      const boxFree = (w, h, y) => {
-        const bx = r.x + PAD;
-        if (bx + w > r.x + r.w - PAD + 2 || y + h > r.y + r.h || y < r.y) return false;
-        return !block || !(bx < block.x + block.w + 3 && bx + w > block.x - 3 && y < block.y + block.h + 3 && y + h > block.y - 3);
-      };
-      let inside = null;
-      if (domLine && boxFree(Math.max(headW, domW), 2 * LH, r.y + PAD - 1)) inside = { x: r.x + PAD, y: r.y + PAD - 1, color: dominant.text, lines: [{ t: head, w: 700 }, { t: domLine, w: 400 }] };
-      else if (domLine && boxFree(headW + 10 + domW, LH, oneY)) inside = { x: r.x + PAD, y: oneY, color: dominant.text, inline: [head, domLine] };
-      else if (!domLine && boxFree(headW, LH, oneY)) inside = { x: r.x + PAD, y: oneY, color: dominant.text, lines: [{ t: head, w: 700 }] };
-      else if (!domLine && boxFree(Math.max(tw(g.name, 700, FS), tw(String(g.total), 700, FS)), 2 * LH, r.y + PAD - 1)) {
-        inside = { x: r.x + PAD, y: r.y + PAD - 1, color: dominant.text, lines: [{ t: g.name, w: 700 }, { t: String(g.total), w: 700 }] };
-      }
-      // Labelled from outside, standard gets its own pointer.
-      const touchesBottom = near(gr.y + gr.h, H), touchesTop = near(gr.y, 0);
-      const stdPointer = !inside && hasStd && (stack ? (touchesBottom || touchesTop) : touchesRight && (corner === 'br' || split));
-      shapes.push({ poly: lShape(r, block, gr), fill: dominant.fill });
-      if (dominant.threeD) {
-        let right = block && corner === 'br' ? block.x - G / 2 : r.x + r.w;
-        const bottom = block && corner === 'bl' ? block.y - G / 2 : r.y + r.h;
-        let roof = block && corner === 'tr' ? block.y + block.h + G / 2 : r.y;
-        // Where the strip under a top-right block is too shallow for a row of squares, they sit to the block's left.
-        if (block && corner === 'tr' && bottom - roof < unitSide - G) { right = block.x - G / 2; roof = r.y; }
-        shapes.push(...unitMarker(dominant.threeD, right, bottom, right - r.x - PAD, bottom - roof, others.length ? unit : r.w * r.h / dominant.value, tipFor(g, dominant)));
-      }
-      if (inside) labels.push(inside);
-      else {
-        const lines = [{ t: head, w: 700 }];
-        if (domLine && !stdPointer) lines.push({ t: domLine, w: 400 });
-        if (stack) {
-          const zone = touchesBottom ? 'bottom' : touchesTop ? 'top' : (r.y + r.h / 2 < H / 2 ? 'top' : 'bottom');
-          if (others.length) callouts.push({ bracket: true, zone, r, lines, text: head, gi, rank: 0, gcx: r.x + r.w / 2, blocked: !(touchesBottom || touchesTop) });
-          else callouts.push({ zone, cx: r.x + r.w / 2, cy: r.y + r.h / 2, r, lines, text: head, gi, rank: 0, gcx: r.x + r.w / 2, fill: dominant.fill, blocked: !(touchesBottom || touchesTop) });
-        } else if (others.length) callouts.push({ bracket: true, cx: r.x + r.w, cy: r.y + r.h / 2, r, lines, text: head, gi, rank: 0, blocked: !touchesRight });
-        else callouts.push({ cx: r.x + r.w / 2, cy: r.y + r.h / 2, r, lines, text: head, gi, rank: 0, fill: dominant.fill });
-      }
-      if (stdPointer && stack) {
-        const zone = touchesBottom ? 'bottom' : 'top';
-        let cx, cy, strip;
-        if (corner === 'tr') {
-          // Standard wraps round the premium formats: a column on their left and a strip below them. Its dot goes in
-          // whichever has more room, left of the premium dots so the curves keep their order.
-          strip = { x: r.x, y: block.y + block.h + G / 2, w: r.w, h: r.y + r.h - (block.y + block.h + G / 2) };
-          const premX = Math.min(...tiles.map(t => t.x + t.w / 2));
-          const col = { x: r.x, y: r.y, w: block.x - G / 2 - r.x, h: r.h };
-          const room = (w, h) => Math.min(w, h) / 2;
-          if (col.w >= 16 && room(col.w, col.h) > room(premX - r.x, strip.h)) { cx = col.x + col.w / 2; cy = col.y + col.h / 2; strip = col; }
-          else { cx = (r.x + premX) / 2; cy = strip.h >= 5 ? strip.y + strip.h / 2 : r.y + r.h - 2.5; }
-        } else {
-          strip = { x: r.x, y: r.y, w: block.x - G / 2 - r.x, h: r.h };
-          cx = strip.x + strip.w / 2; cy = r.y + r.h / 2;
-        }
-        callouts.push({ std: true, zone, cx, cy, r: strip, text: domLine, lines: [{ t: domLine, w: 400 }], gi, rank: 1, gcx: r.x + r.w / 2, fill: dominant.fill });
-      } else if (stdPointer) {
-        // Standard wraps round the premium formats; its dot goes in the strip above them, so its line stays clear of them.
-        const strip = { x: r.x, y: r.y, w: r.w, h: block.y - G / 2 - r.y };
-        callouts.push({ cx: strip.x + strip.w / 2, cy: strip.y + strip.h / 2, r: strip, text: domLine, lines: [{ t: domLine, w: 400 }], gi, rank: 1, fill: dominant.fill });
-      }
-      const own = labels.slice(labelStart).map(l => {
-        const lines = l.inline ? [l.inline.join('   ')] : l.lines.map(x => x.t);
-        return { x: l.x, y: l.y, w: Math.max(...lines.map(t => tw(t, 700, FS))), h: (l.inline ? 1 : lines.length) * LH + 2 };
-      });
-      tiles.forEach(t => {
-        const tr = insetTile(t, gr);
-        shapes.push({ rect: tr, fill: t.item.fill });
+      let { block, tiles } = others.length ? placeBlock(others, gr, corner, dominant.standard && !low, edge, fill) : { block: null, tiles: [] };
+      // A premium tile's rectangle, its 3D squares, its label if that fits inside, and its pointer for when it doesn't.
+      const holds = t => {
+        const tr = insetTile(t, gr), tileKey = g.key + t.item.label;
         const marker = t.item.threeD ? unitMarker(t.item.threeD, tr.x + tr.w, tr.y + tr.h, tr.w, tr.h, tr.w * tr.h / t.item.value, tipFor(g, t.item)) : [];
-        shapes.push(...marker);
-        const tileKey = g.key + t.item.label;
         // A label inside the tile keeps 2px off the tile's 3D squares.
+        const topOf = ls => tr.y + (ls.length === 1 ? (tr.h - LH) / 2 + 1 : PAD - 1);
         const offSquares = ls => {
-          const y = tr.y + (ls.length === 1 ? (tr.h - LH) / 2 + 1 : PAD - 1), textRight = tr.x + PAD + Math.max(...ls.map(l => tw(l, 400, FS)));
+          const y = topOf(ls), textRight = tr.x + PAD + Math.max(...ls.map(l => tw(l, 400, FS)));
           return !marker.some(m => tr.x + PAD < m.x + m.w + 2 && textRight > m.x - 2 && y + 0.28 * FS < m.y + m.h + 2 && y + 1.18 * FS + (ls.length - 1) * LH > m.y - 2);
         };
-        const lines = bumped.has(tileKey) ? null : fitLines(t.item.label, t.item.value, tr.w, tr.h, 400, offSquares);
-        if (lines) { labels.push({ tileKey, x: tr.x + PAD, y: tr.y + (lines.length === 1 ? (tr.h - LH) / 2 + 1 : PAD - 1), color: t.item.text, lines: lines.map(l => ({ t: l, w: 400 })) }); return; }
         const c = { cx: tr.x + tr.w / 2, cy: tr.y + tr.h / 2, r: tr, text: `${t.item.label} ${t.item.value}`, lines: [{ t: `${t.item.label} ${t.item.value}`, w: 400 }], gi, rank: 1 + g.items.indexOf(t.item), gcx: r.x + r.w / 2, fill: t.item.fill };
         if (marker.length) { c.markerTop = Math.min(...marker.map(m => m.y)); c.markerLeft = Math.min(...marker.map(m => m.x)); }
         const hit = marker.find(m => c.cx > m.x - 4 && c.cx < m.x + m.w + 4 && c.cy > m.y - 4 && c.cy < m.y + m.h + 4);
@@ -5227,21 +5265,198 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
           else if (top - tr.y >= 10) c.cy = tr.y + (top - tr.y) / 2;
           else c.markerTop = c.markerLeft = null;
         }
+        const lines = bumped.has(tileKey) ? null : fitLines(t.item.label, t.item.value, tr.w, tr.h, 400, offSquares);
+        return { t, tr, tileKey, marker, c, lines, y: lines && topOf(lines) };
+      };
+      // Once premium formats reach a third of the group, an L would leave Standard a thin strip, so the group splits into
+      // two straight rectangles that both reach the labels: Standard on top beside a gutter, on the left on phones.
+      const premiumCount = sum(others);
+      let split = premiumCount / (premiumCount + dominant.value) >= 1 / 3;
+      const splitGroup = beside => {
+        const frac = premiumCount / (premiumCount + dominant.value);
+        if (beside) { const w = gr.w * frac; block = { x: gr.x + gr.w - w, y: gr.y, w, h: gr.h }; corner = 'br'; }
+        else { const h = gr.h * frac; block = { x: gr.x, y: gr.y + gr.h - h, w: gr.w, h }; corner = 'bl'; }
+        tiles = fill(others, block);
+      };
+      if (split) splitGroup(stack || low);
+      const domLine = others.length ? `${dominant.label} ${dominant.value}` : null;
+      const head = `${g.name} ${g.total}`, headW = tw(head, 700, FS), domW = domLine ? tw(domLine, 400, FS) : 0;
+      // The format's own 3D squares, and its label if that fits inside.
+      const ownLabel = (lift = true) => {
+        const hatch = []; let lifted = false;
+        if (dominant.threeD) {
+          let right = block && corner === 'br' ? block.x - G / 2 : r.x + r.w;
+          let bottom = block && corner === 'bl' ? block.y - G / 2 : r.y + r.h, roof = block && corner === 'tr' ? block.y + block.h + G / 2 : r.y;
+          // Where the strip under a top-right block is too shallow for a row of squares, they sit to the block's left. Where
+          // the strip left of a bottom-right block can't hold them all, or is too narrow for a square, they sit above it if
+          // there is more room there.
+          if (block && corner === 'tr' && bottom - roof < unitSide - G) { right = block.x - G / 2; roof = r.y; }
+          // They stay as far from the format's left edge as its label, unless all of the tile's films are in 3D or that
+          // leaves them under 4px.
+          const widthTo = x => (dominant.threeD === dominant.value || x - r.x - PAD < 4 ? x - r.x : x - r.x - PAD);
+          if (block && corner === 'br') {
+            const width = widthTo(right), height = block.y - G / 2 - r.y;
+            const full = width * r.h < dominant.threeD * unit, narrow = lift && width < unitSide - G;
+            if ((full || narrow) && widthTo(r.x + r.w) * height > width * r.h) { right = r.x + r.w; bottom = block.y - G / 2; lifted = !full; }
+          }
+          hatch.push(...unitMarker(dominant.threeD, right, bottom, widthTo(right), bottom - roof, others.length ? unit : r.w * r.h / dominant.value, tipFor(g, dominant)));
+        }
+        // Format label, top left, with the standard count on a second line when it fits; clear of the corner block and
+        // the 3D squares.
+        const oneY = r.y + Math.min(PAD - 1, (r.h - LH) / 2);
+        const boxFree = (w, h, y) => {
+          const bx = r.x + PAD;
+          if (bumped.has(g.key) || bx + w > r.x + r.w - PAD + 2 || y + h > r.y + r.h || y < r.y) return false;
+          if (hatch.some(m => bx < m.x + m.w + 2 && bx + w > m.x - 2 && y + 0.28 * FS < m.y + m.h + 2 && y + h - LH + 1.18 * FS > m.y - 2)) return false;
+          return !block || !(bx < block.x + block.w + 3 && bx + w > block.x - 3 && y < block.y + block.h + 3 && y + h > block.y - 3);
+        };
+        let inside = null;
+        const twoLines = y => ({ x: r.x + PAD, y, color: dominant.text, lines: [{ t: head, w: 700 }, { t: domLine, w: 400 }] });
+        // On phones, where the premium formats leave too little room beside them, the label goes under their block.
+        const underY = stack && block && corner === 'tr' ? block.y + block.h + G / 2 + PAD - 1 : null;
+        if (domLine && boxFree(Math.max(headW, domW), 2 * LH, r.y + PAD - 1)) inside = twoLines(r.y + PAD - 1);
+        else if (domLine && boxFree(headW + 10 + domW, LH, oneY)) inside = { x: r.x + PAD, y: oneY, color: dominant.text, inline: [head, domLine] };
+        else if (!domLine && boxFree(headW, LH, oneY)) inside = { x: r.x + PAD, y: oneY, color: dominant.text, lines: [{ t: head, w: 700 }] };
+        else if (!domLine && boxFree(Math.max(tw(g.name, 700, FS), tw(String(g.total), 700, FS)), 2 * LH, r.y + PAD - 1)) {
+          inside = { x: r.x + PAD, y: r.y + PAD - 1, color: dominant.text, lines: [{ t: g.name, w: 700 }, { t: String(g.total), w: 700 }] };
+        } else if (domLine && underY != null && boxFree(Math.max(headW, domW), 2 * LH, underY)) inside = twoLines(underY);
+        // If the label only fits with the squares beside the block, they stay there.
+        const beside = lifted && !inside && ownLabel(false);
+        return beside && beside.inside ? beside : { hatch, inside };
+      };
+      let { hatch, inside } = ownLabel();
+      // If the label doesn't fit that way and the format doesn't reach the side the labels are on, it splits left and
+      // right instead, which leaves the label more height.
+      if (!stack && !inside && split && !touchesRight) {
+        splitGroup(true);
+        ({ hatch, inside } = ownLabel());
+      }
+      // On phones the smaller tiles of a format without standard screenings could take up its whole width at the bottom. If
+      // its label is outside they leave a rim, as they do round standard, so that its largest tile has a side for its dot.
+      const keepSide = pack => {
+        if (!stack || inside || split || low || !block || corner !== 'br' || block.x - r.x >= 5) return;
+        ({ block, tiles } = placeBlock(others, gr, corner, true, edge, pack));
+        ({ hatch, inside } = ownLabel());
+      };
+      keepSide(fill);
+      const touchesBottom = near(gr.y + gr.h, H), touchesTop = near(gr.y, 0);
+      // On phones all of a format's outside labels go to the same side: above the chart if the format reaches its top,
+      // below if it reaches the bottom. Where it reaches both, they go below if the format's own label is one of them,
+      // otherwise to the side nearer most of their tiles.
+      const zoneOf = () => {
+        if (!inside || !touchesTop || !touchesBottom) return touchesBottom || !touchesTop && r.y + r.h / 2 >= H / 2 ? 'bottom' : 'top';
+        const out = tiles.filter(t => !holds(t).lines);
+        return out.filter(t => t.y + t.h / 2 < H / 2).length * 2 < out.length ? 'bottom' : 'top';
+      };
+      let zone = zoneOf();
+      // Whether anything stands between a premium tile and the labels: on phones another tile, elsewhere another format.
+      const shutIn = (t, tr) => (stack ? layout.filter((_, oi) => oi !== gi).map(o => o.r).concat(tiles.filter(o => o !== t))
+        .some(o => o.x < tr.x + tr.w - 0.5 && o.x + o.w > tr.x + 0.5 && (zone === 'bottom' ? o.y >= tr.y + tr.h - 0.5 : o.y + o.h <= tr.y + 0.5)) : !touchesRight);
+      // The label of such a tile goes inside the chart, to the left of the tile, a line apart from the next one. It has to
+      // stay within the format, and within any one tile there, clear of the 3D squares and 18px from any text on its
+      // left, so that the two don't read as one (gap is the distance from the format's own label). If the format's own
+      // label is outside, the tile's goes there with it.
+      const findNooks = (gap = 18) => {
+        const all = tiles.map(holds), shut = all.filter(q => !q.lines && shutIn(q.t, q.tr)).sort((p, q) => p.c.cy - q.c.cy);
+        const lo = r.y + LH / 2, hi = r.y + r.h - LH / 2 + 2, ly = shut.map(q => Math.min(Math.max(q.c.cy, lo), hi));
+        ly.forEach((y, i) => { if (i) ly[i] = Math.max(y, ly[i - 1] + LH); });
+        for (let i = ly.length - 1; i >= 0; i--) ly[i] = Math.min(ly[i], i < ly.length - 1 ? ly[i + 1] - LH : hi);
+        const texts = (inside ? [{ ...inside, gap, lines: inside.inline ? [{ t: inside.inline.join('   ') }] : inside.lines }] : [])
+          .concat(all.filter(q => q.lines).map(q => ({ x: q.tr.x + PAD, y: q.y, gap: 18, lines: q.lines.map(t => ({ t })) })))
+          .flatMap(l => l.lines.map((n, i) => ({ x: l.x, y: l.y + i * LH, w: tw(n.t, 700, FS), h: LH + 2, gap: l.gap })));
+        return shut.map(({ t, tr, tileKey, c }, i) => {
+          const w = tw(c.text, 400, FS), y0 = ly[i] - LH / 2, y1 = ly[i] + LH / 2, meets = b => y1 > b.y && y0 < b.y + b.h;
+          const squares = [...hatch, ...all.flatMap(q => q.marker)].filter(m => m.x < tr.x - 0.5 && meets(m)).sort((p, q) => q.x - p.x);
+          const beside = tr.x - 19, end = squares.reduce((e, m) => (m.x + m.w > e - w - 5 ? Math.min(e, m.x - 5) : e), beside), x0 = end - w;
+          const [under, ...more] = all.filter(q => q.t !== t && x0 < q.tr.x + q.tr.w && tr.x > q.tr.x && meets(q.tr));
+          const free = !bumped.has(`beside ${tileKey}`) && inside && !(stack && end < beside)
+            && r.h >= LH && ly[i] >= lo - 0.01 && x0 >= r.x + PAD && !texts.some(b => meets(b) && x0 < b.x + b.w + b.gap && tr.x > b.x)
+            && !more.length && (!under || (under.lines || under.c.cx < x0 - 4) && x0 >= under.tr.x + PAD && y0 >= under.tr.y && y1 <= under.tr.y + under.tr.h + 2);
+          return { t, ly: ly[i], x: x0, y: ly[i] - FS / 2 - 2, end, free, color: under ? under.t.item.text : dominant.text };
+        });
+      };
+      let nooks = findNooks();
+      // Where there is no such place for one of them, the premium tiles go side by side on phones, so that they all reach
+      // the labels' side, and one above the other elsewhere, with their labels in a column to their left. This is kept
+      // only if fewer are then without a place.
+      const poor = nooks.filter(n => !n.free).length;
+      if (tiles.length > 1 && poor && !low) {
+        const before = { block, tiles, hatch, inside, zone, nooks }, pack = stack ? inRow : inColumn;
+        if (split) tiles = pack(others, block);
+        else ({ block, tiles } = placeBlock(others, gr, corner, dominant.standard, edge, pack));
+        // On phones that can leave the smallest tiles too thin for their dots. They then get a row of their own on the
+        // labels' side, if the others keep their labels inside. Width counts for more there, as the lines come in side by
+        // side.
+        const thinnest = ts => Math.min(...ts.flatMap(t => [t.w, 2 * t.h]));
+        if (stack && split && thinnest(tiles) < 8) for (let n = 1; n < others.length; n++) {
+          const two = inTwoRows(others, n, block, zone === 'top');
+          if (thinnest(two) > thinnest(tiles) && two.slice(0, -n).every(t => holds(t).lines)) tiles = two;
+        }
+        ({ hatch, inside } = ownLabel());
+        keepSide(pack);
+        zone = zoneOf();
+        nooks = findNooks();
+        if (nooks.filter(n => !n.free).length >= poor) ({ block, tiles, hatch, inside, zone, nooks } = before);
+      }
+      // On wider cards the line of a label without a place would run through the formats on its right. The label may then
+      // stand closer to the format's own label, at the distance between the two parts of that label on one line.
+      if (!stack && nooks.some(n => !n.free)) {
+        const closer = findNooks(10);
+        if (closer.filter(n => n.free).length > nooks.filter(n => n.free).length) nooks = closer;
+      }
+      // Labelled from outside, standard gets its own pointer.
+      const bracketed = touchesRight && !low;
+      const stdPointer = !inside && others.length > 0 && (stack ? (touchesBottom || touchesTop) : bracketed && (corner === 'br' || split));
+      shapes.push({ poly: lShape(r, block, gr), fill: dominant.fill }, ...hatch);
+      if (inside) labels.push({ ...inside, tileKey: g.key });
+      else {
+        const lines = [{ t: head, w: 700 }];
+        if (domLine && !stdPointer) lines.push({ t: domLine, w: 400 });
         if (stack) {
-          c.zone = c.cy < H / 2 ? 'top' : 'bottom';
-          const down = c.zone === 'bottom';
-          const others2 = layout.filter((_, oi) => oi !== gi).map(o => o.r).concat(tiles.filter(o => o !== t));
-          c.blocked = others2.some(o => o.x < tr.x + tr.w - 0.5 && o.x + o.w > tr.x + 0.5 && (down ? o.y >= tr.y + tr.h - 0.5 : o.y + o.h <= tr.y + 0.5));
+          if (others.length) callouts.push({ bracket: true, zone, r, lines, text: head, gi, rank: 0, gcx: r.x + r.w / 2, blocked: !(touchesBottom || touchesTop) });
+          else callouts.push({ zone, cx: r.x + r.w / 2, cy: r.y + r.h / 2, r, lines, text: head, gi, rank: 0, gcx: r.x + r.w / 2, fill: dominant.fill, blocked: !(touchesBottom || touchesTop) });
+        } else if (others.length && bracketed) callouts.push({ bracket: true, block: true, cx: r.x + r.w, cy: r.y + r.h / 2, r, lines, text: head, gi, rank: 0 });
+        else {
+          // A format that is too low, or has others between it and the labels, can't have a bracket beside the chart: a
+          // line goes to its first tile instead, Standard's if it has one. Its dot stands left of the other tiles, or
+          // above them where they take up the format's whole width.
+          const left = others.length ? { ...r, w: block.x - G / 2 - r.x } : r, above = others.length ? { ...r, h: block.y - G / 2 - r.y } : r;
+          const main = left.w < 5 && above.h > left.w ? above : left;
+          callouts.push({ block: others.length > 0, cx: main.x + main.w / 2, cy: main.y + main.h / 2, r: main, lines, text: head, gi, rank: 0, fill: dominant.fill, blocked: others.length > 0 });
         }
-        const blocked = stack ? c.blocked : layout.some(({ r: o }, oi) => oi !== gi && o.x >= tr.x + tr.w - 0.5 && o.y < c.cy && o.y + o.h > c.cy);
-        if (blocked || !stack && !touchesRight && !near(block.x + block.w, W)) {
-          // Inside label: to the left of the tile, within this group, clear of the group's own label.
-          const need = tw(c.text, 400, FS) + 19;
-          let left = r.x + PAD;
-          own.forEach(b => { if (c.cy + LH / 2 > b.y && c.cy - LH / 2 < b.y + b.h) left = Math.max(left, b.x + b.w + 8); });
-          const ly = Math.min(Math.max(c.cy, r.y + LH / 2), r.y + r.h - LH / 2 + 2);
-          if (tr.x - left >= need && r.h >= LH) { internals.push({ ...c, ly, color: dominant.text, groupRect: r }); return; }
+      }
+      if (stdPointer && stack) {
+        let cx, cy, strip;
+        if (corner === 'tr') {
+          // Standard wraps round the premium formats: a column on their left and a strip below them. Its dot goes in
+          // whichever has more room, left of the premium dots so the curves keep their order; in the column if one of
+          // those formats has its label inside, which a line to the strip could run through.
+          strip = { x: r.x, y: block.y + block.h + G / 2, w: r.w, h: r.y + r.h - (block.y + block.h + G / 2) };
+          const premX = Math.min(...tiles.map(t => t.x + t.w / 2));
+          const col = { x: r.x, y: r.y, w: block.x - G / 2 - r.x, h: r.h };
+          const room = (w, h) => Math.min(w, h) / 2;
+          if (col.w >= 16 && (room(col.w, col.h) > room(premX - r.x, strip.h) || tiles.some(t => holds(t).lines))) { cx = col.x + col.w / 2; cy = col.y + col.h / 2; strip = col; }
+          else { cx = (r.x + premX) / 2; cy = strip.h >= 5 ? strip.y + strip.h / 2 : r.y + r.h - 2.5; }
+        } else {
+          strip = { x: r.x, y: r.y, w: block.x - G / 2 - r.x, h: r.h };
+          cx = strip.x + strip.w / 2; cy = r.y + r.h / 2;
         }
+        callouts.push({ std: true, zone, cx, cy, r: strip, text: domLine, lines: [{ t: domLine, w: 400 }], gi, rank: 1, gcx: r.x + r.w / 2, fill: dominant.fill });
+      } else if (stdPointer) {
+        // Standard wraps round the premium formats; its dot goes in the strip above them, so its line stays clear of them.
+        // In a format without standard screenings that strip can be too thin or missing: the dot of the largest tile then
+        // goes to the left of the others.
+        const above = { ...r, h: block.y - G / 2 - r.y }, left = { ...r, w: block.x - G / 2 - r.x };
+        const strip = above.h < 4.9 && left.w >= 5 ? left : above;
+        callouts.push({ cx: strip.x + strip.w / 2, cy: strip.y + strip.h / 2, r: strip, text: domLine, lines: [{ t: domLine, w: 400 }], gi, rank: dominant.standard ? 1 : 2, fill: dominant.fill });
+      }
+      tiles.forEach(t => {
+        const { tr, marker, lines, y, tileKey, c } = holds(t);
+        shapes.push({ rect: tr, fill: t.item.fill }, ...marker);
+        if (lines) { labels.push({ tileKey, x: tr.x + PAD, y, color: t.item.text, lines: lines.map(l => ({ t: l, w: 400 })) }); return; }
+        const nook = nooks.find(n => n.t === t);
+        if (nook && nook.free) { internals.push({ ...c, ...nook, tileKey: `beside ${tileKey}` }); return; }
+        if (stack) { c.zone = zone; c.blocked = shutIn(t, tr); }
         callouts.push(c);
       });
       // Where pointer lines turn white: on the tiles that take white text. A group of nothing else counts whole, so a
@@ -5250,7 +5465,11 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
       if (whiteHere.length && whiteHere.length === tilesHere.length) darkAreas.push({ rect: r });
       else darkAreas.push(...whiteHere);
     });
-    return { shapes, labels, callouts, internals, unit, FS, LH, PAD, blockedBrackets: callouts.filter(c => (c.bracket || stack) && c.blocked).length, darkAreas };
+    // Dots less than 6px apart would read as one, and a tile under 5px thick can't hold one.
+    const dots = callouts.filter(c => !c.bracket);
+    const touching = dots.filter((c, i) => dots.some((o, j) => j < i && Math.hypot(c.cx - o.cx, c.cy - o.cy) < 6)).length;
+    const thin = dots.filter(c => Math.min(c.r.w, c.r.h) < 5).length, outside = callouts.reduce((n, c) => n + c.lines.length, 0);
+    return { shapes, labels, callouts, internals, unit, FS, LH, PAD, cutOff: callouts.filter(c => c.blocked).length, touching, thin, outside, darkAreas };
   }
 
   // The 3D key sits in the title row, after the title and before the chart number: the bar chart's legend chip, at
@@ -5262,7 +5481,7 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     let key = row.querySelector('.tm-key');
     if (!threeD) { if (key) key.remove(); return; }
     if (!key) { key = document.createElement('span'); key.className = 'legend-chip tm-key'; row.insertBefore(key, row.querySelector('.chart-num')); }
-    key.innerHTML = `<span class="legend-swatch swatch-3d"></span>3D <span class="legend-count">${threeD}</span>`;
+    key.innerHTML = `<span class="legend-swatch swatch-3d"></span>3D${hfrMark} <span class="legend-count">${threeD}</span>`;
   }
 
   // Screen readers get every format's count and its breakdown, without the footnote mark.
@@ -5282,18 +5501,31 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     if (narrow) {
       const Wp = Math.round(cardW);
       const sc = topLayouts(Wp, H).map(l => ({ sc: scene(Wp, H, l, FS, 'stack'), aspect: worstAspect(l) }))
-        .sort((a, b) => (a.sc.callouts.length + 10 * a.sc.blockedBrackets) - (b.sc.callouts.length + 10 * b.sc.blockedBrackets) || a.sc.internals.length - b.sc.internals.length || a.aspect - b.aspect)[0].sc;
+        .sort((a, b) => (a.sc.callouts.length + 10 * a.sc.cutOff) - (b.sc.callouts.length + 10 * b.sc.cutOff) || a.sc.internals.length - b.sc.internals.length || a.aspect - b.aspect)[0].sc;
       drawStack(sc, Wp, H, cardW);
       return;
     }
-    const best = W => topLayouts(W, H).map(l => ({ sc: scene(W, H, l, FS), aspect: worstAspect(l) }))
-      .sort((a, b) => (a.sc.callouts.length + 10 * a.sc.blockedBrackets) - (b.sc.callouts.length + 10 * b.sc.blockedBrackets) || a.sc.internals.length - b.sc.internals.length || a.aspect - b.aspect)[0].sc;
+    // The ways to draw the chart, in the order they are tried: with the better layout (0) or the other (1); with a low
+    // strip's labels beside it, above it, or beside it and a little lower; and only then with dots free to move sideways.
+    const ways = [[0, 'beside'], [0, 'above'], [1, 'beside'], [1, 'above'], [0, 'lower'], [1, 'lower'], [0, 'beside', true], [1, 'beside', true]];
+    let way = ways[0];
+    const best = W => {
+      // The better layout is the one whose dots don't touch, then the one without tiles too thin for a dot, unless that
+      // sends more labels outside.
+      const thinner = (a, b) => ((a.outside - b.outside) * (a.thin - b.thin) >= 0 ? a.thin - b.thin : 0);
+      const all = topLayouts(W, H).map(l => ({ sc: scene(W, H, l, FS), aspect: worstAspect(l) }))
+        .sort((a, b) => a.sc.touching - b.sc.touching || thinner(a.sc, b.sc) || (a.sc.callouts.length + 10 * a.sc.cutOff) - (b.sc.callouts.length + 10 * b.sc.cutOff) || a.sc.internals.length - b.sc.internals.length || a.aspect - b.aspect);
+      return all[Math.min(way[0], all.length - 1)].sc;
+    };
     // The label column is as wide as the labels of the layout actually drawn: narrowing the treemap can push more tiles out
     // to the column, so widen it until every label fits. The longest may hang past the card's right edge where the page's
     // margin is wide enough for it; on narrower margins it ends at that edge.
     const hang = document.documentElement.clientWidth - host.getBoundingClientRect().right >= 24 ? 14 : 0;
-    // A pointer line may not run through a label inside another tile: that label moves out too, and the chart is laid out again.
-    for (let tries = 0; tries < 5; tries++) {
+    // A pointer line may not run through a label inside another tile: that label moves out too, and the chart is laid out
+    // again. Nor may two lines cross: their labels change places, and change back if the lines still cross. If that
+    // doesn't settle it, the next way to draw the chart is tried.
+    let least = { flaws: Infinity };
+    const attempt = tries => {
       let W = Math.round(cardW), sc = best(W);
       for (let k = 0; k < 6 && sc.callouts.length; k++) {
         const longest = Math.max(...sc.callouts.flatMap(c => c.lines.map(l => tw(l.t, l.w, FS))));
@@ -5301,24 +5533,84 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
         if (fitW >= W) break;
         W = fitW; sc = best(W);
       }
-      const hit = draw(sc, W, H, cardW);
-      if (!hit.length) break;
-      hit.forEach(key => bumped.add(key));
+      return draw(sc, W, H, cardW, tries > 0, way[1], way[2]);
+    };
+    for (way of ways) {
+      if (!least.flaws) break;
+      bumped = new Set();
+      swapped = [];
+      for (let tries = 0; tries < 8; tries++) {
+        const { through, crossed } = attempt(tries), flaws = 10 * through.length + crossed.length;
+        if (flaws < least.flaws) least = { flaws, tries, way, bumped: new Set(bumped), swapped: [...swapped] };
+        if (!flaws) break;
+        through.forEach(key => bumped.add(key));
+        const same = ([a, b]) => p => p.includes(a) && p.includes(b);
+        swapped = swapped.filter(p => !crossed.some(same(p))).concat(crossed.filter(p => !swapped.some(same(p))));
+      }
     }
+    // Where none does, the arrangement with the fewest such faults stands, a line through a label counting the most.
+    if (least.flaws) { ({ way, bumped, swapped } = least); attempt(least.tries); }
   }
 
   // Every label keeps at least this far below the chart number box in the title row.
   const NUM_GAP = 10;
 
   // A dot keeps toward the middle of its tile, between 30% and 70% of its height (or width), clear of any 3D squares;
-  // a label that cannot sit level with that band reaches its dot with a curve instead.
+  // a label that cannot sit level with that band reaches its dot with a curve instead. In a tile under 6px high the dot
+  // is centred.
   const MID = 0.3;
   const band = (a, len, cut) => {
+    if (len < 6) return [a + len / 2, a + len / 2];
     let lo = a + Math.max(3, len * MID), hi = a + len - Math.max(3, len * MID);
     if (cut != null) hi = Math.min(hi, cut);
     if (lo > hi) { const top = Math.min(a + len - 3, cut ?? Infinity); lo = hi = Math.max(a + 3, (a + 3 + top) / 2); }
     return [lo, hi];
   };
+  // The heights a dot may take inside its tile: the middle of the tile, clear of any 3D squares.
+  const dotRange = c => band(c.r.y, c.r.h, c.markerTop != null && c.cx > c.markerLeft - 4 ? c.markerTop - 4 : null);
+
+  // The points of a curve from (x0, y0) to (x1, y1) with its control point at (qx, qy), taken in n steps.
+  const arc = (x0, y0, qx, qy, x1, y1, n) => Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n, s = 1 - t;
+    return [s * s * x0 + 2 * s * t * qx + t * t * x1, s * s * y0 + 2 * s * t * qy + t * t * y1];
+  });
+  // Whether a line, given as a list of points, touches a rectangle, and whether two lines cross.
+  const segRect = (p, q, r) => {
+    let t0 = 0, t1 = 1;
+    const dx = q[0] - p[0], dy = q[1] - p[1];
+    const clip = (pp, qq) => {
+      if (Math.abs(pp) < 1e-12) return qq >= 0;
+      const t = qq / pp;
+      if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+      return true;
+    };
+    return clip(-dx, p[0] - r[0]) && clip(dx, r[2] - p[0]) && clip(-dy, p[1] - r[1]) && clip(dy, r[3] - p[1]);
+  };
+  const polyRect = (P, r) => P.some((p, i) => i && segRect(P[i - 1], p, r));
+  const segX = (p, q, r, s) => {
+    const d = (q[0] - p[0]) * (s[1] - r[1]) - (q[1] - p[1]) * (s[0] - r[0]);
+    if (Math.abs(d) < 1e-9) return false;
+    const t = ((r[0] - p[0]) * (s[1] - r[1]) - (r[1] - p[1]) * (s[0] - r[0])) / d, u = ((r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0])) / d;
+    return t >= 0 && t < 1 && u >= 0 && u < 1;
+  };
+  const polyX = (A, B) => A.some((p, i) => i && B.some((r, j) => j && segX(A[i - 1], p, B[j - 1], r)));
+  // Whether a point is less than d from a straight piece of line.
+  const closeTo = ([x, y], [ax, ay], [bx, by], d) => {
+    if (y <= Math.min(ay, by) - d || y >= Math.max(ay, by) + d || x <= Math.min(ax, bx) - d || x >= Math.max(ax, bx) + d) return false;
+    const dx = bx - ax, dy = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - ax - t * dx, y - ay - t * dy) < d;
+  };
+  // The longest stretch of a line where each point is near enough to something, and whether two lines run side by side,
+  // less than 2.5px apart for 15px or more.
+  const stretch = (P, near) => {
+    let run = 0, most = 0;
+    P.forEach((p, i) => {
+      run = near(p) && i ? run + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0;
+      most = Math.max(most, run);
+    });
+    return most;
+  };
+  const along = (P, Q) => stretch(P, p => Q.some((q, i) => i && closeTo(p, Q[i - 1], q, 2.5))) >= 15;
 
   // A pointer line takes the text colour of whatever it crosses, white on tiles with white text and black everywhere
   // else, so it changes colour as it passes from tile to tile and out of the chart. Its dot does the same on its own tile.
@@ -5339,7 +5631,9 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     return { defs, pointer };
   }
 
-  function draw(sc, W, H, cardW) {
+  // Wider cards: the outside labels sit in a column to the right of the chart. render() says how to draw it: retry is true
+  // from the second try on, stripWay is where a low strip's labels go, and sideways lets dots move sideways.
+  function draw(sc, W, H, cardW, retry, stripWay, sideways) {
     const uid = `tm${++renderSeq}`;
     const { shapes, labels, callouts, internals, FS, LH } = sc;
     const pts = arr => arr.map(p => p.map(v => +v.toFixed(2)).join(',')).join(' ');
@@ -5363,8 +5657,6 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
       const cx = x1 + 0.3 * (x0 - x1);
       return `M${f2(x0)},${f2(y0)} Q${f2(cx)},${f2(y0)} ${f2(x1)},${f2(y1)}`;
     };
-    // The heights a dot may take inside its tile: the middle of the tile, clear of any 3D squares.
-    const dotRange = c => band(c.r.y, c.r.h, c.markerTop != null && c.cx > c.markerLeft - 4 ? c.markerTop - 4 : null);
     // Where a label at y puts its dot: level with it if the band allows; otherwise in the band, and if the line has to
     // curve, by at least 4px (further toward the middle of the tile), so the curve never reads as a wobble.
     const dotAt = (y, lo, hi) => {
@@ -5375,11 +5667,11 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     const pointer = kit.pointer;
     // Labels for tiles whose way to the gutter is blocked sit inside their own group, to the left.
     internals.forEach(c => {
-      const x0 = c.r.x - 16;
       const [lo, hi] = dotRange(c);
       c.cy = dotAt(c.ly, lo, hi);
-      svg += pointer(leader(x0 + 2, c.ly, c.cx, c.cy), c.cx, c.cy, c.fill);
-      svg += `<text x="${x0 - 3}" y="${c.ly + FS / 2 - 2}" font-size="${FS}" fill="${c.color}" text-anchor="end">${labelText(c.text)}</text>`;
+      c.labelY = c.ly;
+      svg += pointer(leader(c.end + 5, c.ly, c.cx, c.cy), c.cx, c.cy, c.fill);
+      svg += `<text x="${c.end}" y="${c.ly + FS / 2 - 2}" font-size="${FS}" fill="${c.color}" text-anchor="end">${labelText(c.text)}</text>`;
     });
     // Each label wants to sit level with the middle of its dot's tile (brackets: the top of their group).
     // Place them in order, 3px apart, as close to those heights as possible (weighted least squares via
@@ -5387,8 +5679,10 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     callouts.forEach(c => {
       c.h = c.lines.length * LH;
       // A format's label sits level with its bracket's vertical line, at least 6px clear of the corners.
-      if (c.bracket) { [c.lo, c.hi] = c.r.h >= 13 ? [c.r.y + 6.5, c.r.y + c.r.h - 6.5] : [c.r.y + c.r.h / 2, c.r.y + c.r.h / 2]; c.pref = c.lo; c.wt = 0.5; }
+      if (c.bracket) { c.lo = c.pref = c.r.y + 6.5; c.hi = c.r.y + c.r.h - 6.5; }
       else { [c.lo, c.hi] = dotRange(c); c.pref = (c.lo + c.hi) / 2; c.wt = c.hi - c.lo < 8 ? 10 : 1; }
+      // A format with premium tiles but no bracket comes before those to its right, so that its lines pass above theirs.
+      if (c.block && !c.bracket) c.pref = c.r.y;
     });
     // Heights within 0.01px count as equal: side-by-side tiles differ only by rounding noise. Ties go bracket first,
     // then left to right, so the order of equal labels follows their tiles rather than the noise. Otherwise the label
@@ -5402,19 +5696,21 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
       const inOrder = idx.map(i => callouts[i]).sort((a, b) => Math.min(a.rank, 2) - Math.min(b.rank, 2));
       idx.forEach((i, k) => { callouts[i] = inOrder[k]; });
     });
-    // A format with a bracket keeps its labels together as one tight block, one line apart as on phones: its own label
-    // first, level with the bracket's vertical line, then the others, each curving to its tile where it cannot be level.
-    const UG = 8, PITCH = 1, blockGi = new Set(callouts.filter(c => c.bracket).map(c => c.gi));
-    {
-      const seen = new Set(), ordered = [];
-      callouts.forEach(c => {
-        if (!blockGi.has(c.gi)) { ordered.push(c); return; }
-        if (seen.has(c.gi)) return;
-        seen.add(c.gi);
-        ordered.push(...callouts.filter(q => q.gi === c.gi));
-      });
-      ordered.forEach((c, i) => { callouts[i] = c; });
-    }
+    // A format whose own label is outside keeps its labels together as one tight block, one line apart as on phones: its
+    // own label first, level with the bracket's vertical line if it has a bracket, then the others, each curving to its
+    // tile where it cannot be level. The labels of every other format stay next to each other too.
+    const UG = 8, PITCH = 1, blockGi = new Set(callouts.filter(c => c.block).map(c => c.gi));
+    const reorder = list => list.forEach((c, i) => { callouts[i] = c; });
+    reorder([...new Set(callouts.map(c => c.gi))].flatMap(gi => callouts.filter(c => c.gi === gi)));
+    // Labels whose lines would cross change places: two of one format's premium labels, or else two whole formats.
+    const nameOf = c => `${c.gi} ${c.text}`;
+    swapped.forEach(([a, b]) => {
+      const x = callouts.find(c => nameOf(c) === a), y = callouts.find(c => nameOf(c) === b);
+      if (!x || !y || callouts.indexOf(x) > callouts.indexOf(y) || x.gi === y.gi && Math.min(x.rank, y.rank) < 2) return;
+      const rest = callouts.filter(c => (x.gi === y.gi ? c !== x : c.gi !== x.gi)), moved = callouts.filter(c => !rest.includes(c));
+      rest.splice(x.gi === y.gi ? rest.indexOf(y) + 1 : rest.map(c => c.gi).lastIndexOf(y.gi) + 1, 0, ...moved);
+      reorder(rest);
+    });
     const n = callouts.length, units = [];
     callouts.forEach((c, i) => {
       const last = units[units.length - 1];
@@ -5427,7 +5723,7 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     units.forEach(u => {
       const head = callouts[u.idx[0]], k = u.idx.length;
       let p = LH + PITCH;
-      if (u.block && k > 1) p = Math.min(p, Math.max(PMIN, (head.r.h - 1 - 2 * CLEAR) / (k - 1)));
+      if (head.bracket && k > 1) p = Math.min(p, Math.max(PMIN, (head.r.h - 1 - 2 * CLEAR) / (k - 1)));
       u.off = [0];
       u.idx.slice(1).forEach((i, j) => u.off.push(u.off[j] + callouts[u.idx[j]].h - LH + p));
       const last = callouts[u.idx[k - 1]];
@@ -5437,6 +5733,15 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     units.forEach(u => {
       const head = callouts[u.idx[0]];
       if (!u.block) { Object.assign(u, { pref: head.pref, wt: head.wt, lo: head.lo, hi: head.hi }); return; }
+      // Without a bracket a block stands just above its format, so that its lines pass over the formats beside it and
+      // their labels can stay inside. In a low strip only its first label does, and if the strip reaches the chart's right
+      // edge the block stays there, unless the labels are to go above the strip: the labels below it make room, below the
+      // chart if need be.
+      if (!head.bracket) {
+        const low = head.r.h < 13, y = Math.max(0, head.r.y - (low && stripWay === 'lower' ? 5 : 18) - (low ? 0 : u.span));
+        Object.assign(u, { pref: y, wt: 5, lo: y, hi: y, held: low && stripWay !== 'above' && u.idx.some(i => callouts[i].r.x + callouts[i].r.w > W - 0.5) });
+        return;
+      }
       // Within the range that keeps the format's label and the block's last line clear of the bracket's corners, the
       // block sits where most of its other labels are level with their tiles, as high as it can.
       const t = head.r.y + 0.5, b = head.r.y + head.r.h - 0.5, rest = u.idx.slice(1);
@@ -5445,7 +5750,7 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
       const score = y => rest.filter((i, k) => y + u.off[k + 1] >= callouts[i].lo - 0.01 && y + u.off[k + 1] <= callouts[i].hi + 0.01).length;
       const cands = [lo, ...rest.flatMap((i, k) => [callouts[i].lo - u.off[k + 1], callouts[i].hi - u.off[k + 1]])].filter(y => y >= lo - 1e-6 && y <= hi + 1e-6);
       const best = cands.reduce((bst, y) => (score(y) > score(bst) || (score(y) === score(bst) && y < bst) ? y : bst), lo);
-      Object.assign(u, { pref: best, wt: 5, lo, hi });
+      Object.assign(u, { pref: best, wt: 5, lo, hi, held: true });
     });
     // A block keeps a little extra space from the labels of other formats above and below it.
     const sepU = k => (k < units.length - 1 && units[k].gi !== units[k + 1].gi && (units[k].block || units[k + 1].block) ? UG : 0);
@@ -5469,8 +5774,17 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
         for (let k = 0; k < m; k++) Y[k] = Math.max(Y[k], units[k].lo, k ? Y[k - 1] + after(k - 1) : yMin);
         for (let k = m - 1; k >= 0; k--) Y[k] = Math.min(Y[k], units[k].hi, k < m - 1 ? Y[k + 1] - after(k) : yMax(k));
       }
-      // A block stays within its bracket: the labels below it make room, below the chart if need be.
-      units.forEach((u, k) => { if (u.block) Y[k] = Math.min(Math.max(Y[k], u.lo), u.hi); });
+      // A block stays within its bracket: the labels below it make room, below the chart if need be. Where that moves the
+      // block back down, the labels above it follow, none of them lower than the height it prefers.
+      units.forEach((u, k) => {
+        if (!u.held) return;
+        const was = Y[k];
+        Y[k] = Math.min(Math.max(Y[k], u.lo), u.hi);
+        for (let j = k - 1; Y[k] > was && j >= 0 && !units[j].held; j--) {
+          const y = Math.min(units[j].pref, units[j].hi, Y[j + 1] - after(j));
+          if (y > Y[j] + 1) Y[j] = y;
+        }
+      });
       for (let k = 1; k < m; k++) Y[k] = Math.max(Y[k], Y[k - 1] + after(k - 1));
       const ys = [];
       units.forEach((u, k) => u.idx.forEach((i, j) => { ys[i] = Y[k] + u.off[j]; }));
@@ -5494,20 +5808,8 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     });
     // The longest stretch of a curve within 3px of any one white line.
     const hugLength = (c, qx, qy) => {
-      const x0 = LX - 4, pts = [];
-      for (let i = 0; i <= 120; i++) {
-        const t = i / 120, s = 1 - t;
-        pts.push([s * s * x0 + 2 * s * t * qx + t * t * c.cx, s * s * c.labelY + 2 * s * t * qy + t * t * c.cy]);
-      }
-      return Math.max(0, ...whiteLines.map(l => {
-        let run = 0, most = 0;
-        pts.forEach(([x, y], i) => {
-          const near = x >= l.left && x <= l.right && Math.abs(y - l.y) <= 3;
-          run = near && i ? run + Math.hypot(x - pts[i - 1][0], y - pts[i - 1][1]) : 0;
-          most = Math.max(most, run);
-        });
-        return most;
-      }));
+      const pts = arc(LX - 4, c.labelY, qx, qy, c.cx, c.cy, 120);
+      return Math.max(0, ...whiteLines.map(l => stretch(pts, ([x, y]) => x >= l.left && x <= l.right && Math.abs(y - l.y) <= 3)));
     };
     // A curve leaves its label level and bends near its dot. If that hugs a white line for 15px or more, it is turned round to
     // leave at an angle and arrive at the dot level, provided that at least halves the stretch.
@@ -5516,7 +5818,57 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
       const x0 = LX - 4, usual = hugLength(c, c.cx + 0.3 * (x0 - c.cx), c.labelY);
       c.turned = usual >= 15 && hugLength(c, x0 - 0.3 * (x0 - c.cx), c.cy) <= usual / 2;
     });
-    const control = (c, x0) => (c.turned ? [x0 - 0.3 * (x0 - c.cx), c.cy] : [c.cx + 0.3 * (x0 - c.cx), c.labelY]);
+    const target = c => (c.bracket ? [BX, c.bracketY] : [c.cx, c.cy]);
+    const control = (c, x0) => {
+      const [x, y] = target(c), d = 0.3 * (x0 - x);
+      return c.turned ? [x0 - d, y] : [x + d, c.labelY];
+    };
+    // Whether the lines of two labels cross, run along each other, or one runs over the other's dot.
+    const lineOf = c => {
+      const x0 = c.end != null ? c.end + 5 : LX - 4;
+      return arc(x0, c.labelY, ...control(c, x0), ...target(c), 24);
+    };
+    const overDot = (P, c, m) => !c.bracket && polyRect(P, [c.cx - m, c.cy - m, c.cx + m, c.cy + m]);
+    // The top and bottom of a line. Lines whose heights are more than m apart can't meet, so clash() needn't compare them.
+    const heights = c => { const y = target(c)[1]; return [Math.min(y, c.labelY), Math.max(y, c.labelY)]; };
+    const clash = (a, b, m = 3) => {
+      const [a0, a1] = heights(a), [b0, b1] = heights(b);
+      if (a0 > b1 + m || b0 > a1 + m) return false;
+      const P = lineOf(a), Q = lineOf(b);
+      return overDot(P, b, m) || overDot(Q, a, m) || polyX(P, Q) || along(P, Q);
+    };
+    // Hugging a white line is better than crossing another label's line. Turning one curve back can put it across another
+    // that is still turned, so this goes on until none cross.
+    const meets = (c, m) => callouts.some(o => o !== c && !o.bracket && clash(c, o, m));
+    const crossing = () => callouts.find(c => c.turned && meets(c));
+    for (let c = crossing(); c; c = crossing()) c.turned = false;
+    // From the second try on, a curve that still meets another label's line or dot is turned round if that clears it.
+    if (retry) callouts.forEach(c => { if (!c.bracket && !c.turned && meets(c)) { c.turned = true; c.turned = !meets(c); } });
+    // A level line that still meets another label's line or dot then moves to the nearest height in its tile where it
+    // doesn't, if its label has room there. A curve that does so moves only its dot.
+    const nearest = (lo, hi, from, fits) => Array.from({ length: Math.max(0, Math.floor(hi - lo) + 1) }, (_, k) => lo + k)
+      .sort((a, b) => Math.abs(a - from) - Math.abs(b - from)).find(fits);
+    callouts.forEach((c, i) => {
+      if (!retry || blockGi.has(c.gi) || Math.abs(c.cy - c.labelY) >= 0.5 || !meets(c)) return;
+      const apart = k => callouts[k].h + (callouts[k].gi !== callouts[k + 1].gi && (blockGi.has(callouts[k].gi) || blockGi.has(callouts[k + 1].gi)) ? UG : 0);
+      const from = c.cy, lo = Math.max(c.lo, i ? ys[i - 1] + apart(i - 1) : c.lo), hi = Math.min(c.hi, i < n - 1 ? ys[i + 1] - apart(i) : c.hi);
+      ys[i] = c.cy = c.labelY = nearest(lo, hi, from, y => { c.cy = c.labelY = y; return !meets(c); }) ?? from;
+    });
+    // A dot needs 3px between it and the other lines, and goes on to the nearest place with 6px if there is one.
+    const roomy = (lo, hi, from, clear) => { const at = nearest(lo, hi, from, clear(3)); return at == null ? from : nearest(lo, hi, at, clear(6)) ?? at; };
+    callouts.forEach(c => {
+      if (!retry || c.bracket || Math.abs(c.cy - c.labelY) < 0.5 || !meets(c)) return;
+      const lo = c.r.y + 4, hi = (c.markerTop != null && c.cx > c.markerLeft - 4 ? c.markerTop : c.r.y + c.r.h) - 4;
+      const clear = room => y => { c.cy = y; return Math.abs(y - c.labelY) >= 4 && !meets(c, room); };
+      c.cy = roomy(lo, hi, c.cy, clear);
+    });
+    // If nothing else has cleared a line, its dot moves sideways within its tile, off any 3D squares.
+    if (sideways) callouts.forEach(c => {
+      if (!retry || c.bracket || !meets(c)) return;
+      const lo = c.r.x + 4, hi = c.r.x + c.r.w - 4, onSquares = x => c.markerTop != null && c.cy > c.markerTop - 4 && x > c.markerLeft - 4;
+      const clear = room => x => { c.cx = x; return !onSquares(x) && !meets(c, room); };
+      c.cx = roomy(lo, hi, c.cx, clear);
+    });
     // Where a label's leader crosses the bracket's vertical line.
     const crossY = c => {
       const x0 = LX - 4, y0 = c.labelY, x1 = c.cx, y1 = c.cy;
@@ -5527,23 +5879,26 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
       const tt = (lo + hi) / 2, ss = 1 - tt;
       return ss * ss * y0 + 2 * ss * tt * qy + tt * tt * y1;
     };
+    const path = c => {
+      const x0 = LX - 4, y0 = c.labelY, [x1, y1] = target(c), [qx, qy] = control(c, x0);
+      return Math.abs(y1 - y0) < 0.5 ? leader(x0, y0, x1, y1) : `M${f2(x0)},${f2(y0)} Q${f2(qx)},${f2(qy)} ${f2(x1)},${f2(y1)}`;
+    };
     callouts.forEach((c, i) => {
       const ly = ys[i];
       c.top = ly - LH / 2;
       if (c.bracket) {
         // The format's leader meets the bracket's vertical line, at least 6px clear of the corners and above where
-        // the next label's leader crosses it; level with the label wherever that allows.
+        // the next label's leader crosses it; level with the label wherever that allows. It is turned round too if that
+        // keeps it off the other lines.
         const t = c.r.y + 0.5, b = c.r.y + c.r.h - 0.5;
         const next = Math.min(b, ...callouts.filter(q => q !== c && q.gi === c.gi && !q.bracket).map(crossY));
         const lim = Math.min(b - CLEAR, next - 3);
         const ty = lim >= t + CLEAR - 0.01 ? Math.min(Math.max(ly, t + CLEAR), lim) : Math.min(Math.max(ly, t + 2), Math.min(b, next) - 2);
         c.bracketY = ty;
+        if (meets(c)) { c.turned = true; c.turned = !meets(c); }
         svg += `<polyline points="${pts([[W + 1, t], [BX, t], [BX, b], [W + 1, b]])}" fill="none" stroke="${DARK}" stroke-width="1"/>`;
-        svg += `<path d="${leader(LX - 4, ly, BX, ty)}" fill="none" stroke="${DARK}" stroke-width="1"/>`;
-      } else {
-        const [qx, qy] = control(c, LX - 4);
-        svg += pointer(Math.abs(c.cy - ly) < 0.5 ? leader(LX - 4, ly, c.cx, c.cy) : `M${f2(LX - 4)},${f2(ly)} Q${f2(qx)},${f2(qy)} ${f2(c.cx)},${f2(c.cy)}`, c.cx, c.cy, c.fill);
-      }
+        svg += `<path d="${path(c)}" fill="none" stroke="${DARK}" stroke-width="1"/>`;
+      } else svg += pointer(path(c), c.cx, c.cy, c.fill);
       c.lines.forEach((ln, j) => {
         svg += `<text x="${LX}" y="${c.top + FS - 1 + j * LH}" font-size="${FS}" font-weight="${ln.w}" fill="${DARK}">${labelText(ln.t, ln.w)}</text>`;
       });
@@ -5555,23 +5910,23 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     const numBottom = num ? num.getBoundingClientRect().bottom - host.getBoundingClientRect().top : -Infinity;
     const drop = Math.ceil(Math.max(0, ...callouts.map(c => numBottom + NUM_GAP - (c.top + 0.28 * FS - 2))));
     host.innerHTML = `<svg role="img" aria-label="${esc(ariaLabel())}" width="${cardW}" height="${svgH}" data-fs="${FS}" style="display:block;margin-top:${drop}px;font-family:'Dashboard Sans',sans-serif;overflow:visible;pointer-events:none">${svg}</svg>`;
-    // The inside labels that a pointer line runs through, for render() to move out.
+    // Pairs of labels, the upper first, whose lines meet, for render() to swap.
+    const crossed = callouts.flatMap((a, i) => callouts.slice(i + 1).filter(b => clash(a, b)).map(b => [nameOf(a), nameOf(b)]));
+    // The inside labels that a pointer line runs through, or within 2px of, for render() to move out, along with any
+    // beside its tile whose own line or dot it meets.
     const runsThrough = (c, l) => {
-      const x0 = LX - 4, [qx, qy] = control(c, x0), right = l.x + Math.max(...l.lines.map(ln => tw(ln.t, ln.w, FS)));
-      const top = l.y + 0.28 * FS, bottom = l.y + 1.18 * FS + (l.lines.length - 1) * LH;
-      for (let i = 0; i <= 80; i++) {
-        const t = i / 80, s = 1 - t, x = s * s * x0 + 2 * s * t * qx + t * t * c.cx, y = s * s * c.labelY + 2 * s * t * qy + t * t * c.cy;
-        if (x >= l.x && x <= right && y >= top && y <= bottom) return true;
-      }
-      return false;
+      const text = l.lines || [{ t: l.inline.join('   '), w: 700 }], w = Math.max(...text.map(ln => tw(ln.t, ln.w, FS)));
+      return polyRect(lineOf(c), [l.x - 2, l.y + 0.28 * FS - 2, l.x + w + 2, l.y + 1.18 * FS + (text.length - 1) * LH + 2]);
     };
-    return labels.filter(l => l.tileKey && callouts.some(c => !c.bracket && runsThrough(c, l))).map(l => l.tileKey);
+    const pointed = [...internals, ...callouts.filter(c => !c.bracket)];
+    return { crossed, through: [...labels, ...internals].filter(l => pointed.some(c => c !== l && (runsThrough(c, l) || l.end != null && clash(c, l)))).map(l => l.tileKey) };
   }
 
   // Phones: the chart keeps the full width and its outside labels sit in rows above and below it. A format whose own
   // label is outside gets a left-aligned block, each label curving to its tile; any other label sits beyond the end of
-  // a straight line from its tile, and curves only when it has to move away from a block. Groups of labels keep apart
-  // either side by side or by rows, whichever is free; never both.
+  // a straight line from its tile, and curves only when it has to move away from a block or from the next line. If it
+  // isn't its format's only label on that side, they all form a block then. Groups of labels keep apart either side by
+  // side or by rows, whichever is free; never both.
   function drawStack(sc, W, H, cardW) {
     const uid = `tm${++renderSeq}`;
     const { shapes, labels, callouts, internals, FS, LH } = sc;
@@ -5590,44 +5945,26 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
     const UG = 8, GAP = 16, SEP = 48, EDGE = 0;
     callouts.forEach(c => {
       c.w = Math.max(...c.lines.map(l => tw(l.t, l.w, FS)));
-      c.tx = c.cx; c.ty = c.cy;
     });
     // Geometry in zone coordinates: x across the card, v outward from the chart's edge.
-    const segRect = (p, q, r) => {
-      let t0 = 0, t1 = 1;
-      const dx = q[0] - p[0], dy = q[1] - p[1];
-      const clip = (pp, qq) => {
-        if (Math.abs(pp) < 1e-12) return qq >= 0;
-        const t = qq / pp;
-        if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
-        return true;
-      };
-      return clip(-dx, p[0] - r[0]) && clip(dx, r[2] - p[0]) && clip(-dy, p[1] - r[1]) && clip(dy, r[3] - p[1]);
-    };
-    const polyRect = (P, r) => P.some((p, i) => i && segRect(P[i - 1], p, r));
-    const segX = (p, q, r, s) => {
-      const d = (q[0] - p[0]) * (s[1] - r[1]) - (q[1] - p[1]) * (s[0] - r[0]);
-      if (Math.abs(d) < 1e-9) return false;
-      const t = ((r[0] - p[0]) * (s[1] - r[1]) - (r[1] - p[1]) * (s[0] - r[0])) / d, u = ((r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0])) / d;
-      return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6;
-    };
-    const polyX = (A, B) => A.some((p, i) => i && B.some((r, j) => j && segX(A[i - 1], p, B[j - 1], r)));
     const grow = (b, mx, my) => [b[0] - mx, b[1] - my, b[2] + mx, b[3] + my];
+    // Whether line i of a block touches another of the block's lines or labels, or runs along such a line.
+    const caught = (own, i) => own.some((o, j) => j !== i && (polyRect(own[i].line, grow(o.box, 4, 2)) || polyX(own[i].line, o.line) || along(own[i].line, o.line)));
     // The header: the title row, with the 3D key and the chart number box. Labels above the chart stay out of it: the
-    // top of each sits at least VM below the chart number box, which is the lowest thing in the row. needAt(v) is how
-    // far the chart must then sit below its usual place (18px under the title row) for a label whose middle is v above
-    // the chart.
+    // top of each sits at least NUM_GAP below the chart number box, which is the lowest thing in the row. needAt(v) is
+    // how far the chart must then sit below its usual place (18px under the title row) for a label whose middle is v
+    // above the chart.
     const card = host.closest('.chart-card');
     const num = card && card.querySelector('.chart-num');
     const numBottom = num ? num.getBoundingClientRect().bottom - host.getBoundingClientRect().top : -Infinity;
     const needAt = v => Math.max(0, numBottom + NUM_GAP + v + 0.37 * FS + 1);
-    const layoutZone = zone => {
+    const layoutZone = (zone, square, grouped, moved) => {
       const items = callouts.filter(c => c.zone === zone);
-      items.forEach(c => { delete c.fallback; });
+      items.forEach(c => { delete c.fallback; delete c.elbow; delete c.side; delete c.join; c.tx = c.cx; c.ty = moved.get(c) ?? c.cy; });
       const zb = items.some(c => c.bracket) ? BD : 0;
       const outward = c => (zone === 'bottom' ? c.ty - H : -c.ty);
       const lineGap = zone === 'bottom' ? 3 : 4;
-      const blockGi = new Set(items.filter(c => c.bracket).map(c => c.gi));
+      const blockGi = new Set([...grouped, ...items.filter(c => c.bracket).map(c => c.gi)]);
       const units = [];
       items.forEach(c => {
         if (blockGi.has(c.gi)) {
@@ -5641,19 +5978,93 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
           // Format label first, then standard, then premium formats left to right; the format's curve meets its
           // bracket's horizontal line partway along, between the corner and the next tile's curve.
           u.items.sort((a, b) => Math.min(a.rank, 2) - Math.min(b.rank, 2) || a.tx - b.tx);
-          const head = u.items[0], x0 = head.r.x + 0.5, x1 = head.r.x + head.r.w - 0.5, nx = u.items[1] ? u.items[1].tx : x1;
-          head.tx = Math.min(Math.max(x0 + (nx - x0) / 2, x0 + 2), Math.max(x0 + 2, nx - 2));
-          head.ty = zone === 'bottom' ? H + BD : -BD;
+          const head = u.items[0];
+          if (head.bracket) {
+            const x0 = head.r.x + 0.5, x1 = head.r.x + head.r.w - 0.5, nx = u.items[1] ? u.items[1].tx : x1;
+            head.tx = Math.min(Math.max(x0 + (nx - x0) / 2, x0 + 2), Math.max(x0 + 2, nx - 2));
+            head.ty = zone === 'bottom' ? H + BD : -BD;
+          }
         }
         u.w = Math.max(...u.items.map(c => c.w));
         u.minT = Math.min(...u.items.map(c => c.tx));
       });
       units.sort((a, b) => a.minT - b.minT);
-      // Across: each block ends GAP short of its tiles and SEP short of the next group's labels. A straight label
-      // centres on its line; one that cannot keep SEP from the next block, even with its line near its right end,
-      // moves away from it and curves.
+      // A label's box and its line when it stands at L in a given row.
+      const vOf = (row, gs) => { let v = ZG + zb - RH / 2; for (let k = 1; k <= row; k++) v += RH + (k > 1 && gs.has(k) ? UG : 0); return v; };
+      const geo = (c, row, L, gs) => {
+        const v = vOf(row, gs), a = outward(c);
+        const box = [L, v - 0.53 * FS, L + c.w, v + 0.53 * FS];
+        const x0 = c.side < 0 ? L - 4 : L + c.w + 4, x1 = c.tx;
+        let line;
+        if (c.elbow || square.has(c.gi) && c.side == null) line = [[x0, v], [x1, v], [x1, a]];
+        else if (c.curved) line = arc(x0, v, x1, v, x1, a, 16);
+        else line = [[c.tx, a], [c.tx, v - 0.35 * FS - lineGap]];
+        return { box, line, straight: !c.curved, tx: c.tx, row };
+      };
+      // Where a block's curve would touch another of its lines or labels, or pass over a tile that is not its own, its
+      // lines turn square.
+      const nest = (u, row = 1) => {
+        const own = u.items.map((c, i) => geo({ ...c, elbow: false }, row + i, u.L, new Set()));
+        const free = own.every((m, i) => m.line.every(([x, v]) => v > -1 || u.items[i].bracket || x > u.items[i].r.x && x < u.items[i].r.x + u.items[i].r.w) && !caught(own, i));
+        u.items.forEach(c => { c.elbow = !free && c.curved; });
+      };
+      // Below the chart a block ends short of its tiles and its lines leave the right end of its labels. At the card's
+      // left edge there is no room for that, and above the chart the labels would read from the bottom up. There the
+      // block stands between two of its tiles, or beyond the first or last, and each line leaves whichever end of its
+      // label faces its tile. The labels keep their order, the format first, as far as they can without lines crossing.
+      // from: how far left the block may reach. dry: only find out whether it can stand that way.
+      const astride = (u, next, from = EDGE, dry = false) => {
+        const head = u.items.find(c => c.bracket), rest = u.items.filter(c => c !== head), k = rest.length;
+        const ways = [GAP, GAP / 2].flatMap(gap => [...rest, null].map((b, p) => {
+          // p of the lines leave to the left; a and b are the tiles either side of the block. Their dots move apart if it
+          // needs more room, and it stands closer to them if need be.
+          const a = rest[p - 1], cap = W - EDGE - u.w;
+          const min = a ? a.r.x + 3 + gap : from, max = Math.min(cap, b ? b.r.x + b.r.w - 3 - gap - u.w : cap);
+          if (max < min) return null;
+          const lo = a ? a.tx + gap : EDGE, hi = b ? b.tx - gap - u.w : cap;
+          const L = Math.min(Math.max(a && b ? (lo + hi) / 2 : a ? lo : hi, min), max);
+          const ta = a && Math.min(a.tx, L - gap), tb = b && Math.max(b.tx, L + u.w + gap);
+          const moved = (a ? a.tx - ta : 0) + (b ? tb - b.tx : 0), mixed = head ? Math.max(0, (zone === 'top' ? k - p : p) - 1) : 0;
+          const run = rest.reduce((n, c, i) => n + (i < p ? L - c.tx : c.tx - L - u.w), 0);
+          // Labels under the next group's lines would be run through, so that comes close to the dearest.
+          const crowding = !next ? 0 : L + u.w > next.minT ? 800 : L + u.w > next.L - SEP ? 100 : 0;
+          return { p, L, ta, tb, gap, cost: 1000 * mixed + 10 * moved + run + crowding + (gap < GAP ? 200 : 0) };
+        })).filter(Boolean).sort((a, b) => a.cost - b.cost);
+        if (!ways.length || dry) return ways.length > 0;
+        const { p, L, ta, tb, gap } = ways[0], left = rest.slice(0, p).reverse(), right = rest.slice(p);
+        if (left[0]) left[0].tx = ta;
+        if (right[0]) right[0].tx = tb;
+        left.forEach(c => { c.side = -1; });
+        right.forEach(c => { c.side = 1; });
+        u.items = [...left, ...right];
+        // Rows count outward from the chart. Below it the format's label takes the first row, under its bracket; above it
+        // the last, which is the top one, and its line passes outside all the others.
+        if (head) {
+          const x0 = head.r.x + 0.5, x1 = head.r.x + head.r.w - 0.5;
+          const t1 = k ? rest[0].tx : x1, tk = k ? rest[k - 1].tx : x0, mid = Math.min(Math.max(L + head.w / 2, x0 + 2), x1 - 2);
+          const outer = [
+            p && t1 - x0 >= 5 && [-1, Math.min(Math.max((x0 + t1) / 2, t1 - 12), t1 - 3)],
+            p < k && x1 - tk >= 5 && [1, Math.max(Math.min((x1 + tk) / 2, tk + 12), tk + 3)],
+            p === k && x1 - 2 >= L + u.w + 8 && [1, Math.min(x1 - 2, L + u.w + gap)],
+            p === 0 && x0 + 2 <= L - 8 && [-1, Math.max(x0 + 2, L - gap)],
+          ].find(Boolean);
+          const inner = mid >= L + 2 && mid <= L + head.w - 2 ? [0, mid] : p === k ? [-1, x1 - tk >= 5 ? (x1 + tk) / 2 : x1] : [1, (x0 + t1) / 2];
+          const far = zone === 'top' && outer;
+          [head.side, head.tx] = far || inner;
+          u.items = far ? [...right, ...left, head] : [head, ...left, ...right];
+        }
+        u.L = L; u.curved = u.astride = true;
+        u.items.forEach(c => { c.L = L; c.curved = c.side !== 0; });
+        nest(u);
+        return true;
+      };
+      // Across: a block that doesn't stand between its tiles ends GAP short of them and SEP short of the next group's
+      // labels. A straight label centres on its line; one that cannot keep SEP from the next block, even with its line
+      // near its right end, moves away from it and curves, if there is room for it left of its dot.
       for (let k = units.length - 1; k >= 0; k--) {
         const u = units[k], next = units[k + 1];
+        const bracket = u.items[0].bracket;
+        if (u.block && u.items.length > 1 && (zone === 'top' && bracket || u.items.some(c => EDGE + c.w + 4 > c.tx)) && astride(u, next)) continue;
         if (u.block) {
           let R = u.minT - GAP;
           if (next) R = Math.min(R, next.L - SEP);
@@ -5662,28 +6073,20 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
           const c = u.items[0], m = Math.min(6, u.w / 2);
           u.L = Math.min(Math.max(c.tx - u.w / 2, EDGE), W - EDGE - u.w);
           u.curved = false;
-          if (next && next.block && Math.min(c.tx + m, W) > next.L - SEP) { u.L = Math.max(EDGE, next.L - SEP - u.w); u.curved = true; }
+          if (next && next.block && Math.min(c.tx + m, W) > next.L - SEP && EDGE + u.w + GAP / 2 <= c.tx) {
+            u.L = Math.max(EDGE, Math.min(next.L - SEP, c.tx - GAP) - u.w); u.curved = true;
+          }
         }
         u.items.forEach(c => { c.L = u.L; c.curved = u.curved; });
+        if (u.block && !bracket) nest(u);
       }
       // Rows, outward from the chart: each unit takes the nearest rows where its labels and lines clear everything
       // placed so far. Groups may share rows only if they are SEP apart side by side; otherwise they sit one beyond
       // the other with UG between them.
       const gaps = new Set();
-      const vOf = (row, gs) => { let v = ZG + zb - RH / 2; for (let k = 1; k <= row; k++) v += RH + (k > 1 && gs.has(k) ? UG : 0); return v; };
-      const geo = (c, row, L, curved, gs) => {
-        const v = vOf(row, gs), a = outward(c);
-        const box = [L, v - 0.53 * FS, L + c.w, v + 0.53 * FS];
-        let line;
-        if (curved) {
-          const x0 = L + c.w + 4, x1 = c.tx;
-          line = Array.from({ length: 17 }, (_, i) => { const t = i / 16, s = (1 - t) * (1 - t); return [s * x0 + (1 - s) * x1, (1 - t * t) * v + t * t * a]; });
-        } else line = [[c.tx, a], [c.tx, v - 0.35 * FS - lineGap]];
-        return { box, line, straight: !curved, tx: c.tx, row };
-      };
       const placed = [], spans = new Map();
       const apart = (A, B) => A.gi !== B.gi && (A.block || B.block || A.curved || B.curved);
-      const tryPlace = (u, cands, laterXs) => {
+      const tryPlace = (u, cands, toCome) => {
         const r0 = Math.min(...cands.map(k => k.row)), r1 = Math.max(...cands.map(k => k.row));
         const L = Math.min(...cands.map(k => k.L)), R = Math.max(...cands.map(k => k.L + k.c.w));
         const gs = new Set(gaps);
@@ -5693,10 +6096,12 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
           if (r0 === s.r1 + 1) gs.add(r0);
           if (s.r0 === r1 + 1) gs.add(s.r0);
         }
-        const mine = cands.map(k => geo(k.c, k.row, k.L, u.curved, gs));
-        const theirs = placed.map(p => geo(p.c, p.row, p.L, p.u.curved, gs));
+        // That extra space may not part the labels of a group beside them.
+        if ([{ r0, r1 }, ...spans.values()].some(s => [...gs].some(r => r > s.r0 && r <= s.r1))) return null;
+        const mine = cands.map(k => geo(k.c, k.row, k.L, gs));
+        const theirs = placed.map(p => geo(p.c, p.row, p.L, gs));
         for (const m of mine) {
-          if (laterXs && laterXs.some(x => x > m.box[0] - 4 && x < m.box[2] + 4)) return null;
+          if (toCome.some(x => x > m.box[0] - 4 && x < m.box[2] + 4)) return null;
           for (const t of theirs) {
             if (m.row === t.row && m.box[0] < t.box[2] + 8 && t.box[0] < m.box[2] + 8) return null;
             if (polyRect(m.line, grow(t.box, 4, 2)) || polyRect(t.line, grow(m.box, 4, 2))) return null;
@@ -5705,20 +6110,43 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
         }
         return gs;
       };
-      units.forEach((u, ui) => {
-        // Lines still to come must find their way past a straight label.
-        const laterXs = units.slice(ui + 1).flatMap(v => v.items.map(o => o.tx));
+      // The groups are placed from left to right, but a block that stands between or beyond its tiles and reaches under
+      // the lines of groups to its right goes farther out than those, provided that every block among them can stand that
+      // way too, clear of the first block's tiles.
+      const order = [], add = u => {
+        if (order.includes(u)) return;
+        const k = units.indexOf(u) + 1, under = u.astride ? units.slice(k).filter(v => v.minT < u.L + u.w + 4) : [];
+        const from = Math.max(...u.items.map(c => c.r.x + c.r.w));
+        const turn = dry => under.every((v, i) => !v.block || v.astride || v.items.length > 1 && astride(v, units[k + i + 1], from, dry));
+        if (turn(true) && turn(false)) under.forEach(add);
+        order.push(u);
+      };
+      units.forEach(add);
+      order.forEach((u, ui) => {
+        // Lines still to come must find their way past a straight label, and those from the left past a curved one.
+        const xs = vs => vs.flatMap(v => v.items.map(o => o.tx)), later = order.slice(ui + 1);
+        const laterXs = xs(later), leftXs = xs(later.filter(v => units.indexOf(v) < units.indexOf(u)));
         let ok = null;
-        if (u.curved) {
-          for (let r = 1; r <= 30 && !ok; r++) {
-            const cands = u.items.map((c, i) => ({ c, row: r + i, L: u.L }));
-            const gs = tryPlace(u, cands, null);
-            if (gs) ok = { cands, gs };
+        // In a row where curves would not be clear, square lines may be, except in a block that settle() or nest() sees
+        // to: one that begins with its format's label, or whose lines are square already.
+        const c = u.items[0], settled = c.bracket || u.items.some(o => o.elbow);
+        const curved = L => {
+          u.L = L; u.curved = true;
+          u.items.forEach(o => { o.curved = o.side !== 0; });
+          for (let r = 1; r <= 30 && !ok; r++) for (const elbow of settled ? [null] : [false, true]) {
+            if (!settled) u.items.forEach(o => { o.elbow = elbow && o.curved; });
+            else if (u.astride) nest(u, r);
+            const cands = u.items.map((o, i) => ({ c: o, row: r + i, L }));
+            const gs = tryPlace(u, cands, leftXs);
+            if (gs) { ok = { cands, gs }; break; }
           }
-        } else {
-          // A straight label sits beyond the end of its line, which points into the text: anywhere along the label,
-          // preferably the middle, but at least 6px in from either end (2px where the label meets the card's edge).
-          const c = u.items[0], m = Math.min(6, c.w / 2), mMin = Math.min(2, c.w / 2);
+        };
+        // A straight label sits beyond the end of its line, which points into the text: anywhere along the label,
+        // preferably the middle, but at least 6px in from either end (2px where the label meets the card's edge, or less
+        // for a tile thinner than 4px).
+        const straight = () => {
+          u.curved = c.curved = c.elbow = false;
+          const m = Math.min(6, c.w / 2), mMin = Math.min(2, c.w / 2, c.tx - EDGE, W - EDGE - c.tx);
           const starts0 = [c.w / 2, c.w - m, m, c.w * 0.75, c.w * 0.25, c.w - mMin, mMin]
             .map(o => Math.min(Math.max(c.tx - o, EDGE), W - EDGE - c.w))
             .filter((b, i, arr) => c.tx >= b + mMin - 1e-6 && c.tx <= b + c.w - mMin + 1e-6 && arr.indexOf(b) === i);
@@ -5727,33 +6155,39 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
             const gs = tryPlace(u, cands, laterXs);
             if (gs) { ok = { cands, gs }; break; }
           }
-        }
+        };
+        // A label that should curve but has no clear way to its tile takes a straight line after all. One with no room
+        // for that, its line too close to the next, goes to the left of both and curves.
+        if (u.curved) curved(u.L);
+        if (!ok && !u.block) straight();
+        if (!ok && !u.block && c.tx - GAP - c.w >= EDGE) curved(c.tx - GAP - c.w);
         if (!ok) {
           const r = Math.max(0, ...placed.map(p => p.row)) + 1;
           ok = { cands: u.items.map((c, i) => ({ c, row: r + i, L: u.curved ? u.L : Math.min(Math.max(c.tx - c.w / 2, EDGE), W - EDGE - c.w) })), gs: gaps };
           u.items.forEach(c => { c.fallback = true; });
         }
         ok.gs.forEach(r => gaps.add(r));
-        ok.cands.forEach(k => { k.c.row = k.row; k.c.L = k.L; placed.push({ u, c: k.c, row: k.row, L: k.L }); });
+        ok.cands.forEach(k => { k.c.row = k.row; k.c.L = k.L; placed.push({ c: k.c, row: k.row, L: k.L }); });
         spans.set(u, { r0: Math.min(...ok.cands.map(k => k.row)), r1: Math.max(...ok.cands.map(k => k.row)),
           L: Math.min(...ok.cands.map(k => k.L)), R: Math.max(...ok.cands.map(k => k.L + k.c.w)) });
       });
+      // Labels of one format that can't all have straight lines come together in a block, even without the format's own.
+      units.forEach(u => { if (!u.block && u.curved && units.some(v => v !== u && v.gi === u.gi)) grouped.add(u.gi); });
       const maxRow = Math.max(0, ...items.map(c => c.row));
       items.forEach(c => { c.off = vOf(c.row, gaps) - ZG - zb; });
       return { units, depth: maxRow ? vOf(maxRow, gaps) + RH / 2 - ZG - zb : 0, gaps: [...gaps] };
     };
-    const topZ = layoutZone('top'), botZ = layoutZone('bottom');
     const tb = callouts.some(c => c.zone === 'top' && c.bracket) ? BD : 0, bb = callouts.some(c => c.zone === 'bottom' && c.bracket) ? BD : 0;
-    const topH = topZ.depth ? ZG + tb + topZ.depth : 0;
-    const bottomH = botZ.depth ? ZG + bb + botZ.depth : 0;
     const labelY = c => (c.zone === 'top' ? -(ZG + tb + c.off) : H + ZG + bb + c.off);
     // One curve from the end of a label to its tile: it leaves the label level and arrives at the tile vertically.
     const curve = (x0, y0, x1, y1) => `M${f2(x0)},${f2(y0)} Q${f2(x1)},${f2(y0)} ${f2(x1)},${f2(y1)}`;
     // The format's line meets its bracket at least 2px from the corner and 3px left of where the next line passes the
-    // bracket. Where curves leave too little room, the block's lines turn square instead: each runs level from its label,
-    // then straight to its tile, so they nest without crossing, except where that level run would hit another group's
-    // label. If even that leaves no room, the format's line runs up into the end of the bracket.
-    [topZ, botZ].forEach(Z => Z.units.filter(u => u.block && u.items.length > 1).forEach(u => {
+    // bracket. Where curves leave too little room, or would touch each other or the block's labels, the block's lines turn
+    // square instead: each runs level from its label, then straight to its tile, so they nest without crossing, except
+    // where that level run would hit another group's label. If even that leaves no room, the format's line runs up into the
+    // end of the bracket, or where it would then be under 2px from the next line, up beside the bracket if there is
+    // room (3px from it, or midway between the lines on either side) and level into its end.
+    const settle = (Z, square) => Z.units.filter(u => u.items.length > 1 && u.items[0].bracket && !u.astride).forEach(u => {
       const head = u.items[0], nxt = u.items[1], corner = head.r.x + 0.5;
       const yl = labelY(nxt), xs = nxt.L + nxt.w + 4;
       const passAt = ty => {
@@ -5761,7 +6195,11 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
         return xs + (nxt.tx - xs) * (1 - (1 - tt) * (1 - tt));
       };
       let xAt = passAt(nxt.ty);
-      if (xAt - corner >= 5) {
+      const own = u.items.map(c => {
+        const y = labelY(c), x = c.L + c.w;
+        return { box: [c.L, y - 0.53 * FS, x, y + 0.53 * FS], line: c === head ? [] : arc(x + 4, y, c.tx, y, c.tx, c.ty, 16) };
+      });
+      if (xAt - corner >= 5 && !square.has(u.gi) && !own.some((m, i) => caught(own, i))) {
         // Curves that would pass under 5px apart: Standard's dot drops to the edge of its middle band nearest the labels,
         // which straightens its curve before the bracket and opens up the gap.
         if (nxt.std && xAt - Math.min(head.tx, xAt - 3) < 5) { nxt.ty = nxt.r.y + nxt.r.h * (nxt.zone === 'bottom' ? 0.7 : 0.3); xAt = passAt(nxt.ty); }
@@ -5771,14 +6209,43 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
       const others = Z.units.filter(v => v !== u).flatMap(v => v.items);
       u.items.forEach((c, i) => {
         c.elbow = !others.some(o => o.row === c.row && o.L < c.tx + 4 && o.L + o.w > c.L + c.w);
+        // The upright part of a square line runs further right than the curve did. Where it would hit another group's
+        // label, the whole block has to turn square.
+        if (others.some(o => o.row < c.row && o.L < c.tx + 4 && o.L + o.w > c.tx - 4)) square.add(u.gi);
         // A line that keeps its curve moves right, as far as its tile allows, to clear the corner of the line before it.
+        // If its tile is too narrow for that, the whole block has to turn square.
         const prev = u.items[i - 1];
         if (c.elbow || !prev || !prev.elbow) return;
         const yc = labelY(c), xc = c.L + c.w + 4, tc = Math.sqrt(Math.max(0, Math.min(1, (yc - labelY(prev)) / (yc - c.ty))));
-        c.tx = Math.max(c.tx, Math.min(xc + (prev.tx + 3 - xc) / (1 - (1 - tc) * (1 - tc)), c.r.x + c.r.w - 3));
+        const clear = xc + (prev.tx + 3 - xc) / (1 - (1 - tc) * (1 - tc)), most = c.r.x + c.r.w - 3;
+        if (clear > most) square.add(u.gi);
+        c.tx = Math.max(c.tx, Math.min(clear, most));
       });
-      head.tx = (nxt.elbow ? nxt.tx : xAt) - corner >= 5 ? corner + 2 : corner;
-    }));
+      const gap = (nxt.elbow ? nxt.tx : xAt) - corner;
+      head.tx = gap >= 5 ? corner + 2 : corner;
+      const left = Math.max(...others.map(o => o.tx).filter(x => x < corner)), beside = Math.max(corner - 3, (left + corner + gap) / 2);
+      if (gap < 2 && corner > 4 && beside - left >= 2) { head.tx = beside; head.join = corner; }
+    });
+    // Dots less than 6px apart would read as one: the one on the right moves up or down in its tile, whichever takes it
+    // further from the others.
+    const spread = (Z, moved) => {
+      const dots = Z.units.flatMap(u => u.items).filter(c => !c.bracket).sort((a, b) => a.tx - b.tx);
+      dots.forEach((c, i) => {
+        const room = y => Math.min(...dots.slice(0, i).map(o => Math.hypot(c.tx - o.tx, y - o.ty)));
+        if (!moved.has(c) && room(c.ty) < 6) moved.set(c, c.ty = dotRange(c).reduce((a, b) => (room(b) > room(a) + 0.5 ? b : a)));
+      });
+    };
+    // When a block has to turn square, labels have to form a block or dots have to move apart, the zone is laid out again,
+    // and the other groups' labels move clear of it.
+    const arrange = zone => {
+      const square = new Set(), grouped = new Set(), moved = new Map(), size = () => square.size + grouped.size + moved.size;
+      let Z, n;
+      do { n = size(); Z = layoutZone(zone, square, grouped, moved); settle(Z, square); spread(Z, moved); } while (size() > n);
+      return Z;
+    };
+    const topZ = arrange('top'), botZ = arrange('bottom');
+    const topH = topZ.depth ? ZG + tb + topZ.depth : 0;
+    const bottomH = botZ.depth ? ZG + bb + botZ.depth : 0;
     const top = topZ.units.flatMap(u => u.items), bottom = botZ.units.flatMap(u => u.items);
     // The chart drops below its usual place only as far as the highest label above it needs.
     const chartTop = Math.ceil(Math.max(0, ...top.map(c => needAt(-labelY(c)))));
@@ -5794,17 +6261,17 @@ const bases = BASE_ORDER.filter(b => formatBreakdown[b] && formatBreakdown[b].to
       l.lines.forEach((ln, i) => { g += `<text x="${l.x}" y="${l.y + FS + i * LH}" font-size="${FS}" font-weight="${ln.w}" fill="${l.color}">${labelText(ln.t, ln.w)}</text>`; });
     });
     internals.forEach(c => {
-      const x0 = c.r.x - 16;
       const [lo, hi] = band(c.r.y, c.r.h);
       c.cy = Math.min(Math.max(c.ly, lo), hi);
-      g += pointer(leader(x0 + 2, c.ly, c.cx, c.cy), c.cx, c.cy, c.fill);
-      g += `<text x="${x0 - 3}" y="${c.ly + FS / 2 - 2}" font-size="${FS}" fill="${c.color}" text-anchor="end">${labelText(c.text)}</text>`;
+      g += pointer(leader(c.end + 5, c.ly, c.cx, c.cy), c.cx, c.cy, c.fill);
+      g += `<text x="${c.end}" y="${c.ly + FS / 2 - 2}" font-size="${FS}" fill="${c.color}" text-anchor="end">${labelText(c.text)}</text>`;
     });
     [...top, ...bottom].forEach(c => {
       const ly = labelY(c);
       const lineEnd = c.zone === 'bottom' ? ly - 0.35 * FS - 3 : ly + 0.35 * FS + 4;
-      const d = c.elbow ? `M${f2(c.L + c.w + 4)},${f2(ly)} H${f2(c.tx)} V${f2(c.ty)}`
-        : c.curved ? curve(c.L + c.w + 4, ly, c.tx, c.ty) : `M${f2(c.tx)},${f2(c.ty)} V${f2(lineEnd)}`;
+      const from = c.side < 0 ? c.L - 4 : c.L + c.w + 4;
+      const d = (c.elbow ? `M${f2(from)},${f2(ly)} H${f2(c.tx)} V${f2(c.ty)}`
+        : c.curved ? curve(from, ly, c.tx, c.ty) : `M${f2(c.tx)},${f2(c.ty)} V${f2(lineEnd)}`) + (c.join != null ? ` H${f2(c.join)}` : '');
       if (c.bracket) {
         const x0 = c.r.x + 0.5, x1 = c.r.x + c.r.w - 0.5, e = c.zone === 'bottom' ? H : 0, sgn = c.zone === 'bottom' ? 1 : -1;
         g += `<polyline points="${pts([[x0, e + sgn], [x0, e + sgn * BD], [x1, e + sgn * BD], [x1, e + sgn]])}" fill="none" stroke="${DARK}" stroke-width="1"/>`;
@@ -5998,8 +6465,11 @@ function renderRuntimeChart(force) {
   const gapItemCountForCalc = items.filter(i => i.type === 'gap').length;
   const totalUnits = barCountForCalc + 2 * gapItemCountForCalc;
   const flexGaps = Math.max(0, items.length - 1);
-  chartEl.style.minWidth = `${totalUnits * MIN_BAR + flexGaps * MIN_GAP + AXIS_MARGIN + axisW}px`;
   const availableW = scroller.clientWidth - parseFloat(getComputedStyle(scroller).paddingLeft) - AXIS_MARGIN - axisW;
+  // Where the room falls short by less than one bar, the bars narrow a little to fit instead of scrolling.
+  const fitBar = (availableW - flexGaps * MIN_GAP) / totalUnits;
+  const minBar = fitBar < MIN_BAR && (MIN_BAR - fitBar) * totalUnits < MIN_BAR ? fitBar : MIN_BAR;
+  chartEl.style.minWidth = `${totalUnits * minBar + flexGaps * MIN_GAP + AXIS_MARGIN + axisW}px`;
   const estBarW = availableW / (totalUnits + flexGaps / GAP_RATIO);
   const gap = estBarW >= MIN_BAR ? Math.max(MIN_GAP, Math.round(estBarW / GAP_RATIO)) : MIN_GAP;
   chartEl.style.gap = gap + 'px';
@@ -6028,14 +6498,14 @@ function renderRuntimeChart(force) {
     }
     if (it.type === 'gap') {
       dotsLabel = `<span style="left:50%;bottom:-22px;letter-spacing:2px;${labelCss.replace('top:0;','')}">···</span>`;
-      barsHtml += `<div style="flex:2 2 0;min-width:48px;position:relative;">${tick}${label}${dotsLabel}${endTick}${endLabel}</div>`;
+      barsHtml += `<div style="flex:2 2 0;min-width:${2 * minBar}px;position:relative;">${tick}${label}${dotsLabel}${endTick}${endLabel}</div>`;
     } else {
       const prevIsBar = idx > 0 && items[idx-1].type === 'bar';
       const nextIsBar = idx < items.length-1 && items[idx+1].type === 'bar';
       const lo = prevIsBar ? halfGap : 8;
       // The axis line runs on under the count axis, which carries it to the edge.
       const ro = isLast ? AXIS_MARGIN + axisW : nextIsBar ? halfGap : 8;
-      barsHtml += `<div data-bin="${it.bin}" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:24px;position:relative;">
+      barsHtml += `<div data-bin="${it.bin}" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:${minBar}px;position:relative;">
         <div class="hist-bar" role="img" style="width:100%;background:var(--chart-red);border-radius:0;"></div>
         <div style="position:absolute;left:-${lo}px;right:-${ro}px;bottom:-1.5px;height:1.5px;background:var(--text);pointer-events:none;"></div>
         ${tick}${label}${endTick}${endLabel}
@@ -6081,8 +6551,12 @@ const venueArr = Object.entries(venueCounts).sort((a,b) => {
   return b[1] - a[1];
 });
 const venueHalf = Math.ceil(venueArr.length / 2);
+// A venue's full name in the year on view.
+const venueNameOnView = code =>
+  (venueFormerNames[code] || []).find(([lastYear]) => dashYear <= lastYear)?.[1] || venueFullNames[code];
 const venueRows = arr => arr.map(([v]) => {
-  const venueTip = venueFullNames[v] ? `<span class="venue-tip">${escapeHtml(venueFullNames[v])}</span>` : '';
+  const fullName = venueNameOnView(v);
+  const venueTip = fullName ? `<span class="venue-tip">${escapeHtml(fullName)}</span>` : '';
   return barRowMarkup(escapeHtml(v), escapeHtml(v) + venueTip, `venue-bar${v === 'OTHER' ? ' venue-bar-other' : ''}`);
 }).join('');
 const venueChartEl = document.getElementById('venue-chart');
@@ -6107,7 +6581,12 @@ const venueCoords = {
   WHITBY:[40.7626,-73.9753], BEACON:[40.7805,-73.9813],
   ALAMOM:[40.7078,-74.0087], SYMPH:[40.7940,-73.9724],
   LENFE:[40.8166,-73.9583], TC:[40.8100,-73.9602], LAND:[40.7709,-73.9927],
-  SKIR:[40.7296,-73.9979]
+  SKIR:[40.7296,-73.9979], REGKA:[40.7550,-73.9233],
+  POLIS:[40.7448,-73.9974], C123:[40.7619,-73.9663], ALAMOB:[40.6911,-73.9834],
+  MILLER:[40.8085,-73.9635], AMC19:[40.7385,-73.9899], AMC87:[40.7790,-73.9539],
+  DGA:[40.7644,-73.9776], ASIA:[40.7700,-73.9645], SYND:[40.7050,-73.9331],
+  PLAZA:[40.7705,-73.9816], SUN:[40.7230,-73.9900], REG42:[40.7570,-73.9889],
+  ARMORY:[40.7672,-73.9655]
 };
 // Each venue's latest screening, by date and then by place in the log:
 // breaks a tie for the busiest venue.
@@ -6278,8 +6757,10 @@ function renderVenueMap(force) {
   // A venue's name on one line and, where it has the words, broken into
   // two and into three, each time at the breaks that leave the longest
   // line shortest; of breaks equal on that, the later, which keeps "of
-  // Music" together rather than leaving "Brooklyn" alone.
+  // Music" together rather than leaving "Brooklyn" alone. A name that
+  // comes with a line break is only broken there.
   const wrappings = name => {
+    if (name.includes('\n')) return [name.split('\n')];
     const words = name.split(' '), width = line => measureVenueLabel(line, fontPx);
     const best = (start, parts) => {
       if (parts === 1) return [words.slice(start).join(' ')];
@@ -6310,9 +6791,10 @@ function renderVenueMap(force) {
   // the state names' rectangles.
   const NAME_GAP = 12;
   const placeLabel = (c, names) => {
-    const count = String(c.count), options = [];
-    for (const lines of wrappings(venueFullNames[c.code] || c.code)) {
-      const w = Math.max(...lines.concat(count).map(line => measureVenueLabel(line, fontPx))), h = capHeight + lines.length * lineHeight;
+    const count = String(c.count), options = [], wrapped = wrappings(venueNameOnView(c.code) || c.code);
+    const sizeOf = lines => [Math.max(...lines.concat(count).map(line => measureVenueLabel(line, fontPx))), capHeight + lines.length * lineHeight];
+    for (const lines of wrapped) {
+      const [w, h] = sizeOf(lines);
       const sideTop = clamp(c.cy - h / 2, EDGE, H - EDGE - h), below = c.cy + c.r + GAP, above = c.cy - c.r - GAP - h;
       const centered = clamp(c.cx - w / 2, EDGE, W - EDGE - w), starting = clamp(c.cx - c.r, EDGE, W - EDGE - w), ending = clamp(c.cx + c.r - w, EDGE, W - EDGE - w);
       const places = [
@@ -6343,10 +6825,11 @@ function renderVenueMap(force) {
     }
     const before = (p, q) => { const i = p.rank.findIndex((v, k) => v !== q.rank[k]); return i >= 0 && p.rank[i] < q.rank[i]; };
     if (options.length) return options.reduce((best, p) => before(p, best) ? p : best);
-    // Nowhere fits: one line, below the circle or as near below as the frame allows.
-    const line = venueFullNames[c.code] || c.code, w = Math.max(measureVenueLabel(line, fontPx), measureVenueLabel(count, fontPx)), h = blockHeight;
+    // Nowhere fits: the first wrapping, below the circle or as near below
+    // as the frame allows.
+    const [w, h] = sizeOf(wrapped[0]);
     const left = clamp(c.cx - w / 2, EDGE, Math.max(EDGE, W - EDGE - w));
-    return { anchor: 'middle', left, x: left + w / 2, top: clamp(c.cy + c.r + GAP, EDGE, H - EDGE - h), lines: [line, count], w, h };
+    return { anchor: 'middle', left, x: left + w / 2, top: clamp(c.cy + c.r + GAP, EDGE, H - EDGE - h), lines: wrapped[0].concat(count), w, h };
   };
   // Where the label at rest will sit, for the state names to keep off.
   const atRest = busiest && (() => {
@@ -6796,7 +7279,8 @@ if (!IS_ALL_MODE) {
     filmsByDate[f.date].push(f);
   });
   // Calendar always spans the whole dashboard year, Jan. through Dec.; days
-  // after today in New York render as faded future tiles.
+  // after today in New York render as faded future tiles, and so do the days
+  // before a partial year's log begins.
   const months = [];
   let cursor = new Date(parseInt(dashYear), 0, 1);
   while (cursor <= yearEndForStats) {
@@ -6814,7 +7298,8 @@ if (!IS_ALL_MODE) {
   months.forEach(m => {
     const div = document.createElement('div');
     div.className = 'heatmap-month';
-    if (`${m.year}-${String(m.month+1).padStart(2,'0')}-01` > todayStr) div.classList.add('future');
+    const monthStr = `${m.year}-${String(m.month+1).padStart(2,'0')}`;
+    if (`${monthStr}-01` > todayStr || `${monthStr}-${m.days}` < logStart) div.classList.add('future');
     let html = `<div class="heatmap-month-label">${m.name}</div><div class="cal-grid">`;
     dayNames.forEach(dn => { html += `<div class="cal-dayname">${dn}</div>`; });
     const startDay = new Date(m.year, m.month, 1).getDay();
@@ -6822,8 +7307,8 @@ if (!IS_ALL_MODE) {
     for (let d = 1; d <= m.days; d++) {
       const ds = `${m.year}-${String(m.month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
       const films = filmsByDate[ds] || [];
-      const isFuture = ds > todayStr;
-      if (isFuture) {
+      const isFaded = ds > todayStr || ds < logStart;
+      if (isFaded) {
         html += `<div class="heatmap-cell future">${d}</div>`;
       } else {
         if (films.length > 0 && films.every(f => f.rating == null)) hasUnratedCalendarDay = true;
@@ -7086,12 +7571,13 @@ const columns = [
   { key:'series', label:'Series', w:'22.5%' }
 ];
 
-// Articles observed leading logged titles (English, French, Italian, Spanish),
+// Articles that lead titles here (English, French, Italian, Spanish; "il" was
+// added ahead of its first logged title),
 // ignored when sorting titles and series. Curated rather than generic:
 // lookalikes that lead titles here as non-articles ("die" in Die Hard, "i" in
 // I Saw the TV Glow) must stay out of the list. The "la" entry skips a doubled
 // "La La …" opening (La La Land), where La is a sung syllable, not an article.
-const LEADING_ARTICLE_RE = /^(?:(?:the|an|a|les|le|la(?!\s+la\b)|los|el|un)\s+|l[’'])/;
+const LEADING_ARTICLE_RE = /^(?:(?:the|an|a|les|le|la(?!\s+la\b)|los|el|un|il)\s+|l[’'])/;
 
 function getFilterOptions(key) {
   let vals;
