@@ -3626,10 +3626,14 @@ const endDate = `${dataDayDate.getFullYear()}-${String(dataDayDate.getMonth()+1)
 const subtitleEndDate = isCurrentDashboardYear ? endDate : lastDate;
 settleTitleYear(endDate);
 
-// A year whose data so far falls on a single day states that date once.
+// A range within one month names the month once, and a year whose data so far
+// falls on a single day states that date once.
+const subtitleEndLabel = subtitleEndDate.slice(0, 7) === firstDate.slice(0, 7)
+  ? Number(subtitleEndDate.slice(8))
+  : fmtDate(subtitleEndDate);
 const dateRangeLabel = subtitleEndDate === firstDate
   ? fmtDate(firstDate)
-  : `${fmtDate(firstDate)}–${fmtDate(subtitleEndDate)}`;
+  : `${fmtDate(firstDate)}–${subtitleEndLabel}`;
 document.getElementById('date-range').innerHTML = IS_ALL_MODE
   ? `${dashboardYears[0]}–${dashboardYears[dashboardYears.length - 1]}&nbsp;&nbsp;·&nbsp;&nbsp;New York City`
   : `${dateRangeLabel}&nbsp;&nbsp;·&nbsp;&nbsp;New York City`;
