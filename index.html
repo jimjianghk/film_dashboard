@@ -3660,7 +3660,17 @@ function getHeroStats(films, membershipFees = 0) {
     uniqueVenues: new Set(films.map(f => f.venue).filter(v => v && v !== 'OTHER')).size
   };
 }
-function formatStatDelta(value, { decimals = 0, prefix = '', suffix = '' } = {}) {
+// The decimals a figure shows, up to a limit: none for a whole number, one if
+// it stops at one, and the limit for anything longer. The tolerance covers the
+// tiny error left by subtracting one figure from another.
+function decimalsToShow(value, limit) {
+  for (let n = 0; n < limit; n++) {
+    if (Math.abs(value - Number(value.toFixed(n))) < 1e-9) return n;
+  }
+  return limit;
+}
+function formatStatDelta(value, { maxDecimals = 0, prefix = '', suffix = '' } = {}) {
+  const decimals = decimalsToShow(value, maxDecimals);
   const rounded = Number(value.toFixed(decimals));
   if (!Number.isFinite(rounded)) return null;
   if (rounded === 0) return { text: 'Unchanged', isIncrease: false };
@@ -3707,14 +3717,14 @@ const previousStats = dashYear !== earliestDashboardYear && previousFilmsAtCutof
 const statComparisons = previousStats ? {
   totalFilms: formatStatDelta(currentStats.totalFilms - previousStats.totalFilms),
   daysAtCinema: formatStatDelta(currentStats.daysAtCinema - previousStats.daysAtCinema),
-  avgRating: currentStats.avgRating == null || previousStats.avgRating == null ? null : formatStatDelta(currentStats.avgRating - previousStats.avgRating, { decimals: 2 }),
-  totalRuntimeHours: formatStatDelta(currentStats.totalRuntimeHours - previousStats.totalRuntimeHours, { decimals: 1, suffix: 'h' }),
+  avgRating: currentStats.avgRating == null || previousStats.avgRating == null ? null : formatStatDelta(currentStats.avgRating - previousStats.avgRating, { maxDecimals: 2 }),
+  totalRuntimeHours: formatStatDelta(currentStats.totalRuntimeHours - previousStats.totalRuntimeHours, { maxDecimals: 1, suffix: 'h' }),
   totalSpent: formatStatDelta(currentStats.totalSpent - previousStats.totalSpent, { prefix: '$' }),
   uniqueVenues: formatStatDelta(currentStats.uniqueVenues - previousStats.uniqueVenues)
 } : {};
 const totalFilms = currentStats.totalFilms;
-const avgRating = currentStats.avgRating == null ? '—' : currentStats.avgRating.toFixed(2);
-const totalRuntime = currentStats.totalRuntimeHours * 60;
+const avgRating = currentStats.avgRating == null ? '—' : currentStats.avgRating.toFixed(decimalsToShow(currentStats.avgRating, 2));
+const totalRuntimeHours = currentStats.totalRuntimeHours;
 const totalSpent = currentStats.totalSpent;
 const uniqueVenues = currentStats.uniqueVenues;
 const daysElapsed = IS_ALL_MODE
@@ -3766,7 +3776,7 @@ statsRowEl.innerHTML = [
   { val: totalFilms, label: totalFilms === 1 ? 'Screening' : 'Screenings', compare: statComparisons.totalFilms },
   { val: `${daysAtCinema}<span class="stat-val-slash">/</span>${daysElapsed}`, label: (daysAtCinema === 1 ? 'Day at the cinema' : 'Days at the cinema') + partialMark, compare: statComparisons.daysAtCinema },
   { val: avgRating, label: 'Average rating', compare: statComparisons.avgRating },
-  { val: `${(totalRuntime/60).toFixed(1)}h`, label: 'Total runtime', compare: statComparisons.totalRuntimeHours },
+  { val: `${totalRuntimeHours.toFixed(decimalsToShow(totalRuntimeHours, 1))}h`, label: 'Total runtime', compare: statComparisons.totalRuntimeHours },
   { val: `$${totalSpent.toFixed(0)}`, label: 'Total spending' + membershipMark, compare: statComparisons.totalSpent },
   { val: uniqueVenues, label: uniqueVenues === 1 ? 'NYC venue visited' : 'NYC venues visited', compare: statComparisons.uniqueVenues }
 ].map(s => `<div class="stat-card${s.compare ? ' stat-card-compare-ready' : ''}"><div class="stat-val">${s.val}</div><div class="stat-label">${s.label}</div>${s.compare ? `<div class="stat-compare"><span class="stat-compare-badge${s.compare.isIncrease ? '' : ' is-muted'}">${s.compare.text}</span></div>` : ''}</div>`).join('');
